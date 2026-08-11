@@ -2,151 +2,370 @@
 
 namespace App\Services;
 
+use App\Models\CompanySetting;
 use App\Models\WhatsAppTemplate;
+use Illuminate\Support\Facades\DB;
 
 class WhatsAppTemplateService
 {
+    /**
+     * Render template WhatsApp sesuai tenant.
+     *
+     * Prioritas penentuan account:
+     * 1. $accountId yang dikirim langsung
+     * 2. account_id dari invoice
+     * 3. account_id dari service/customer invoice
+     * 4. account_id user yang sedang login
+     */
     public static function render(
-        $code,
-        $invoice = null
-    )
-    {
-        $template =
-            WhatsAppTemplate::where(
-                'code',
-                $code
-            )->first();
+        string $code,
+        $invoice = null,
+        ?int $accountId = null
+    ): ?string {
+        $accountId = self::resolveAccountId(
+            $invoice,
+            $accountId
+        );
 
-        if (!$template) {
+        /*
+        |--------------------------------------------------------------------------
+        | WAJIB ADA TENANT
+        |--------------------------------------------------------------------------
+        |
+        | Jangan menggunakan WhatsAppTemplate::where('code', ...)->first()
+        | tanpa account_id karena dapat mengambil template tenant lain.
+        |
+        */
 
+        if (!$accountId) {
             return null;
         }
 
-        $message =
-            $template->message;
+        $template = WhatsAppTemplate::query()
+            ->where(
+                'account_id',
+                $accountId
+            )
+            ->where(
+                'code',
+                $code
+            )
+            ->where(
+                'is_active',
+                true
+            )
+            ->first();
 
-        if ($invoice) {
+        if (!$template) {
+            return null;
+        }
 
-           $service =
-                    $invoice->service;
+        $message = $template->message;
 
-                $customer =
-                    $service?->customer;
-                        $variables = [
+        if (!$invoice) {
+            return $message;
+        }
 
-                            '[full_name]' =>
-                                $customer->full_name ?? '-',
+        $service = $invoice->service;
 
-                            '[uid]' =>
-                                $customer->customer_code ?? '-',
+        $customer = $service?->customer;
 
-                            '[phone]' =>
-                                $customer->phone ?? '-',
+        /*
+        |--------------------------------------------------------------------------
+        | COMPANY SETTING TENANT
+        |--------------------------------------------------------------------------
+        */
 
-                            '[address]' =>
-                                $customer->address ?? '-',
+        $companySetting = CompanySetting::query()
+            ->where(
+                'account_id',
+                $accountId
+            )
+            ->first();
 
-                            '[pppoe_user]' =>
-                                $service->username ?? '-',
+        $variables = [
+            '[full_name]' =>
+                $customer->full_name ?? '-',
 
-                            '[pppoe_pass]' =>
-                                $service->password ?? '-',
+            '[uid]' =>
+                $customer->customer_code ?? '-',
 
-                            '[pppoe_profile]' =>
-                                optional(
-                                    $service->package
-                                )->name ?? '-',
+            '[phone]' =>
+                $customer->phone ?? '-',
 
-                            '[nas_name]' =>
-                                optional(
-                                    $service->nas
-                                )->name ?? '-',
-                            
-                            '[package_name]' =>
+            '[address]' =>
+                $customer->address ?? '-',
 
-                                $service->package_name ?? '-',
+            '[pppoe_user]' =>
+                $service?->username ?? '-',
 
-                            '[paid_method]' =>
+            '[pppoe_pass]' =>
+                $service?->password ?? '-',
 
-                                $invoice->payment_method ?? '-',
+            '[pppoe_profile]' =>
+                optional(
+                    $service?->package
+                )->name ?? '-',
 
-                            '[no_invoice]' =>
-                                $invoice->invoice_number ?? '-',
+            '[nas_name]' =>
+                optional(
+                    $service?->nas
+                )->name ?? '-',
 
-                            '[invoice_date]' =>
-                                optional(
-                                    $invoice->created_at
-                                )->format('d M Y') ?? '-',
+            '[package_name]' =>
+                $service?->package_name
+                ?? optional(
+                    $service?->package
+                )->name
+                ?? '-',
 
-                            '[period]' =>
-                                $invoice->period ?? '-',
+            '[paid_method]' =>
+                $invoice->payment_method ?? '-',
 
-                            '[due_date]' =>
-                                $invoice->due_date
-                                    ? \Carbon\Carbon::parse(
-                                        $invoice->due_date
-                                    )->format('d M Y')
-                                    : '-',
+            '[no_invoice]' =>
+                $invoice->invoice_number ?? '-',
 
-                            '[amount]' =>
-                                'Rp ' .
-                                number_format(
-                                    $invoice->amount ?? 0,
-                                    0,
-                                    ',',
-                                    '.'
-                                ),
+            '[invoice_date]' =>
+                optional(
+                    $invoice->created_at
+                )->format('d M Y') ?? '-',
 
-                            '[discount]' =>
-                                'Rp 0',
+            '[period]' =>
+                $invoice->period ?? '-',
 
-                            '[ppn]' =>
-                                'Rp 0',
+            '[due_date]' =>
+                $invoice->due_date
+                    ? \Carbon\Carbon::parse(
+                        $invoice->due_date
+                    )->format('d M Y')
+                    : '-',
 
-                            '[total]' =>
-                                'Rp ' .
-                                number_format(
-                                    $invoice->amount ?? 0,
-                                    0,
-                                    ',',
-                                    '.'
-                                ),
+            '[amount]' =>
+                'Rp '
+                . number_format(
+                    $invoice->amount ?? 0,
+                    0,
+                    ',',
+                    '.'
+                ),
 
-                          '[payment_gateway]' =>
+            '[discount]' =>
+                'Rp '
+                . number_format(
+                    $invoice->discount ?? 0,
+                    0,
+                    ',',
+                    '.'
+                ),
 
-                                url(
-                                        '/pay/' .
-                                        $invoice->invoice_number
-                                    ),
+            '[ppn]' =>
+                'Rp '
+                . number_format(
+                    $invoice->tax_amount
+                        ?? $invoice->ppn
+                        ?? 0,
+                    0,
+                    ',',
+                    '.'
+                ),
 
-                            '[payment_mutasi]' =>
-                                'Transfer BCA 123456789',
+            '[total]' =>
+                'Rp '
+                . number_format(
+                    $invoice->total_amount
+                        ?? $invoice->amount
+                        ?? 0,
+                    0,
+                    ',',
+                    '.'
+                ),
 
-                            '[payment_status]' =>
-                                $invoice->status ?? '-',
+            '[payment_gateway]' =>
+                url(
+                    '/pay/'
+                    . $invoice->invoice_number
+                ),
 
-                            '[company_name]' =>
-                                config('app.name'),
+            '[payment_mutasi]' =>
+                $companySetting?->payment_info
+                    ?? '-',
 
-                            '[footer]' =>
-                                'Terima kasih'
+            '[payment_status]' =>
+                $invoice->status ?? '-',
 
-                        ];
+            '[company_name]' =>
+                $companySetting?->company_name
+                    ?? config('app.name'),
 
-            foreach (
-                $variables
-                as $key => $value
-            ) {
+            '[footer]' =>
+                $companySetting?->invoice_footer
+                    ?? 'Terima kasih',
+        ];
 
-                $message =
-                str_replace(
-                    $key,
-                    (string) ($value ?? '-'),
-                    $message
-                );
-            }
+        foreach ($variables as $key => $value) {
+            $message = str_replace(
+                $key,
+                (string) ($value ?? '-'),
+                $message
+            );
         }
 
         return $message;
+    }
+
+    /**
+     * Membuat template default untuk tenant baru.
+     *
+     * Account ID 1 digunakan sebagai sumber template master.
+     */
+    public static function createDefaultForAccount(
+        int $accountId
+    ): void {
+        if ($accountId === 1) {
+            return;
+        }
+
+        $templates = WhatsAppTemplate::query()
+            ->where(
+                'account_id',
+                1
+            )
+            ->whereIn(
+                'code',
+                self::defaultCodes()
+            )
+            ->orderBy('id')
+            ->get();
+
+        foreach ($templates as $template) {
+            WhatsAppTemplate::updateOrCreate(
+                [
+                    'account_id' =>
+                        $accountId,
+
+                    'code' =>
+                        $template->code,
+                ],
+                [
+                    'name' =>
+                        $template->name,
+
+                    'message' =>
+                        $template->message,
+
+                    'is_active' =>
+                        $template->is_active,
+                ]
+            );
+        }
+    }
+
+    /**
+     * Membuat template default untuk semua tenant
+     * yang sudah ada.
+     */
+    public static function createDefaultForAllAccounts(): void
+    {
+        $accountIds = DB::table('accounts')
+            ->where(
+                'id',
+                '!=',
+                1
+            )
+            ->pluck('id');
+
+        foreach ($accountIds as $accountId) {
+            self::createDefaultForAccount(
+                (int) $accountId
+            );
+        }
+    }
+
+    /**
+     * Daftar kode template default existing.
+     */
+    private static function defaultCodes(): array
+    {
+        return [
+            'invoice_generated',
+            'invoice_reminder',
+            'invoice_overdue',
+            'payment_paid',
+            'payment_cancel',
+            'account_suspend',
+            'account_active',
+        ];
+    }
+
+    /**
+     * Menentukan account_id untuk render template.
+     */
+    private static function resolveAccountId(
+        $invoice = null,
+        ?int $accountId = null
+    ): ?int {
+        /*
+         * Account ID dikirim langsung.
+         */
+        if ($accountId) {
+            return $accountId;
+        }
+
+        /*
+         * Account ID langsung dari invoice.
+         */
+        if (
+            $invoice
+            && !empty($invoice->account_id)
+        ) {
+            return (int) $invoice->account_id;
+        }
+
+        /*
+         * Account ID dari service invoice.
+         */
+        if (
+            $invoice?->service
+            && !empty(
+                $invoice->service->account_id
+            )
+        ) {
+            return (int)
+                $invoice->service->account_id;
+        }
+
+        /*
+         * Account ID dari customer invoice.
+         */
+        if (
+            $invoice?->service?->customer
+            && !empty(
+                $invoice
+                    ->service
+                    ->customer
+                    ->account_id
+            )
+        ) {
+            return (int)
+                $invoice
+                    ->service
+                    ->customer
+                    ->account_id;
+        }
+
+        /*
+         * Account ID dari user admin login.
+         */
+        if (
+            auth()->check()
+            && !empty(
+                auth()->user()->account_id
+            )
+        ) {
+            return (int)
+                auth()->user()->account_id;
+        }
+
+        return null;
     }
 }

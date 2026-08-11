@@ -9,6 +9,7 @@ class CompanySetting extends Model
     protected $fillable = [
 
         'company_name',
+        'account_id',
 
         'company_address',
 

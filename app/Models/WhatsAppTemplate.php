@@ -12,9 +12,21 @@ class WhatsAppTemplate extends Model
     protected $fillable = [
 
         'name',
+        'account_id',
         'code',
         'message',
         'is_active'
 
     ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
+
+    public function account()
+    {
+        return $this->belongsTo(
+            Account::class
+        );
+    }
 }

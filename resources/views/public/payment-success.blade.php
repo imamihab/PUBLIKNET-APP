@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
 
     <meta charset="UTF-8">
 
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
     <title>
-
-        Payment Success
-
+        Status Pembayaran
     </title>
 
     <link
@@ -30,254 +30,287 @@
     >
 
     <style>
-
         body {
-
+            min-height: 100vh;
             background: #f4f7fb;
+            color: #0f172a;
             font-family: 'Inter', sans-serif;
-
         }
 
-        .success-card {
-
-            border: none;
-
-            border-radius: 28px;
-
-            box-shadow:
-                0 10px 40px rgba(0,0,0,.05);
-
-        }
-
-        .success-icon {
-
-            width: 120px;
-            height: 120px;
-
-            border-radius: 50%;
-
-            background:
-                linear-gradient(
-                    135deg,
-                    #22c55e,
-                    #16a34a
-                );
-
-            display: flex;
-            align-items: center;
-            justify-content: center;
-
-            margin: auto;
-
-            box-shadow:
-                0 10px 30px rgba(34,197,94,.25);
-
-        }
-
-        .success-icon svg {
-
-            width: 60px;
-            height: 60px;
-
-            color: white;
-
-        }
-
-        .invoice-detail {
-
-            background: #f8fafc;
-
-            border-radius: 18px;
-
-            padding: 20px;
-
-        }
-
-        .btn-invoice {
-
-            height: 56px;
-
-            border-radius: 16px;
-
-            font-weight: 600;
-
+        .topbar {
+            padding: 22px 0;
+            color: #ffffff;
             background:
                 linear-gradient(
                     135deg,
                     #0d6efd,
                     #2563eb
                 );
-
-            border: none;
-
         }
 
+        .success-card {
+            max-width: 720px;
+            margin: 0 auto;
+            overflow: hidden;
+            border: 0;
+            border-radius: 24px;
+            box-shadow:
+                0 18px 45px
+                rgba(15, 23, 42, 0.08);
+        }
+
+        .status-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            font-size: 42px;
+        }
+
+        .status-icon-success {
+            color: #15803d;
+            background: #dcfce7;
+        }
+
+        .status-icon-pending {
+            color: #a16207;
+            background: #fef3c7;
+        }
+
+        .detail-box {
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            background: #f8fafc;
+        }
     </style>
 
 </head>
 
 <body>
 
+<div class="topbar">
+
+    <div class="container">
+
+        <h3 class="fw-bold mb-1">
+            PUBLIKNET
+        </h3>
+
+        <div class="small opacity-75">
+            Status Pembayaran Pelanggan
+        </div>
+
+    </div>
+
+</div>
+
 <div class="container py-5">
 
-    <div class="row justify-content-center">
+    <div class="card success-card">
 
-        <div class="col-lg-6">
+        <div class="card-body p-4 p-lg-5 text-center">
 
-            <div class="card success-card">
+            @if($invoice->status === 'PAID')
 
-                <div class="card-body p-5">
+                <div class="status-icon status-icon-success mb-4">
+                    ✓
+                </div>
 
-                    <div class="text-center">
+                <h2 class="fw-bold text-success mb-2">
+                    Pembayaran Berhasil
+                </h2>
 
-                        <div class="success-icon mb-4">
+                <p class="text-muted mb-4">
+                    Pembayaran tagihan Anda telah diterima dan
+                    invoice sudah dinyatakan lunas.
+                </p>
 
-                            <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke-width="2"
-                                stroke="currentColor"
-                            >
+            @else
 
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M4.5 12.75l6 6 9-13.5"
-                                />
+                <div class="status-icon status-icon-pending mb-4">
+                    ⏳
+                </div>
 
-                            </svg>
+                <h2 class="fw-bold text-warning mb-2">
+                    Pembayaran Sedang Diverifikasi
+                </h2>
 
+                <p class="text-muted mb-3">
+                    Sistem masih menunggu konfirmasi pembayaran
+                    dari payment gateway.
+                </p>
+
+                <div class="alert alert-info text-start">
+                    Halaman ini akan memeriksa kembali status
+                    pembayaran secara otomatis.
+                </div>
+
+            @endif
+
+            <div class="row g-3 text-start mt-2">
+
+                <div class="col-md-6">
+
+                    <div class="detail-box">
+
+                        <div class="small text-muted">
+                            Nomor Invoice
                         </div>
 
-                        <h2 class="fw-bold text-success">
-
-                            Pembayaran Berhasil
-
-                        </h2>
-
-                        <p class="text-muted mt-3">
-
-                            Invoice berhasil dibayar dan layanan
-                            akan diproses otomatis oleh sistem.
-
-                        </p>
-
-                    </div>
-
-                    <div class="invoice-detail mt-4">
-
-                        <div class="row">
-
-                            <div class="col-6 mb-3">
-
-                                <small class="text-muted">
-
-                                    Invoice
-
-                                </small>
-
-                                <div class="fw-semibold">
-
-                                    {{ $invoice->invoice_number }}
-
-                                </div>
-
-                            </div>
-
-                            <div class="col-6 mb-3">
-
-                                <small class="text-muted">
-
-                                    Status
-
-                                </small>
-
-                                <div class="fw-semibold text-success">
-
-                                    PAID
-
-                                </div>
-
-                            </div>
-
-                            <div class="col-6 mb-3">
-
-                                <small class="text-muted">
-
-                                    Package
-
-                                </small>
-
-                                <div class="fw-semibold">
-
-                                    {{ $invoice->service->package_name ?? '-' }}
-
-                                </div>
-
-                            </div>
-
-                            <div class="col-6 mb-3">
-
-                                <small class="text-muted">
-
-                                    Total
-
-                                </small>
-
-                                <div class="fw-bold">
-
-                                    Rp {{ number_format(
-                                        $invoice->amount,
-                                        0,
-                                        ',',
-                                        '.'
-                                    ) }}
-
-                                </div>
-
-                            </div>
-
+                        <div class="fw-bold mt-1">
+                            {{ $invoice->invoice_number }}
                         </div>
-
-                    </div>
-
-                    <div
-                        class="alert alert-info border-0 mt-4"
-                        style="
-                            border-radius:16px;
-                        "
-                    >
-
-                        Jika layanan sebelumnya terisolir,
-                        sistem akan mengaktifkan kembali layanan
-                        secara otomatis dalam beberapa saat.
-
-                    </div>
-
-                    <a
-                        href="{{ route(
-                            'public.payment.show',
-                            $invoice->invoice_number
-                        ) }}"
-                        class="btn btn-primary btn-invoice w-100 mt-3"
-                    >
-
-                        LIHAT INVOICE
-
-                    </a>
-
-                    <div class="text-center mt-4">
-
-                        <small class="text-muted">
-
-                            Powered by PublikNet Billing Platform
-
-                        </small>
 
                     </div>
 
                 </div>
+
+                <div class="col-md-6">
+
+                    <div class="detail-box">
+
+                        <div class="small text-muted">
+                            Customer
+                        </div>
+
+                        <div class="fw-bold mt-1">
+                            {{
+                                $invoice->customer?->full_name
+                                ?? $invoice->customer?->name
+                                ?? '-'
+                            }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <div class="detail-box">
+
+                        <div class="small text-muted">
+                            Total Pembayaran
+                        </div>
+
+                        <div class="fw-bold mt-1">
+                            Rp {{ number_format(
+                                $invoice->amount,
+                                0,
+                                ',',
+                                '.'
+                            ) }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <div class="detail-box">
+
+                        <div class="small text-muted">
+                            Status
+                        </div>
+
+                        <div class="mt-1">
+
+                            @if($invoice->status === 'PAID')
+
+                                <span class="badge bg-success">
+                                    PAID
+                                </span>
+
+                            @else
+
+                                <span class="badge bg-warning text-dark">
+                                    {{ $invoice->status }}
+                                </span>
+
+                            @endif
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <div class="detail-box">
+
+                        <div class="small text-muted">
+                            Metode Pembayaran
+                        </div>
+
+                        <div class="fw-bold mt-1">
+                            {{ $invoice->payment_method ?: '-' }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <div class="detail-box">
+
+                        <div class="small text-muted">
+                            Waktu Pembayaran
+                        </div>
+
+                        <div class="fw-bold mt-1">
+                            {{
+                                $invoice->paid_at
+                                    ?->format('d M Y H:i:s')
+                                ?? '-'
+                            }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="d-flex justify-content-center flex-wrap gap-2 mt-4">
+
+                <a
+                    href="{{
+                        route(
+                            'public.payment.show',
+                            $invoice->invoice_number
+                        )
+                    }}"
+                    class="btn btn-outline-primary"
+                >
+                    Lihat Detail Invoice
+                </a>
+
+                @if(
+                    $invoice->status !== 'PAID'
+                    &&
+                    $invoice
+                        ->latestPaymentTransaction
+                        ?->checkout_url
+                )
+
+                    <a
+                        href="{{
+                            $invoice
+                                ->latestPaymentTransaction
+                                ->checkout_url
+                        }}"
+                        class="btn btn-primary"
+                    >
+                        Kembali ke Pembayaran
+                    </a>
+
+                @endif
 
             </div>
 
@@ -286,6 +319,16 @@
     </div>
 
 </div>
+
+@if($invoice->status !== 'PAID')
+
+    <script>
+        setTimeout(function () {
+            window.location.reload();
+        }, 5000);
+    </script>
+
+@endif
 
 </body>
 </html>

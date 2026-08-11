@@ -2,623 +2,635 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Invoice;
-use App\Models\CustomerService;
 use App\Models\BillingSetting;
-use Illuminate\Http\Request;
-use Carbon\Carbon;
-use App\Models\Transaction;
-use App\Services\WhatsAppTemplateService;
-use App\Models\WhatsAppLog;
-use Illuminate\Support\Facades\Http;
-use App\Services\SuspendService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\CompanySetting;
-
+use App\Models\CustomerService;
+use App\Models\Invoice;
+use App\Models\Transaction;
+use App\Services\SuspendService;
+use App\Services\WhatsAppSenderService;
+use App\Services\WhatsAppTemplateService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class BillingInvoiceController extends Controller
 {
+    /**
+     * Daftar invoice dan service sesuai tenant login.
+     */
     public function index()
     {
-        $invoices = Invoice::with(
+        $invoiceQuery = Invoice::with([
             'customer',
-            'service'
-        )
-        ->orderByDesc('id')
-        ->get();
+            'service',
+        ]);
 
-         $services = CustomerService::with('customer')
-        ->where('member_status', 'ACTIVE')
-        ->get();
+        $this->applyTenantFilter($invoiceQuery);
+
+        $invoices = $invoiceQuery
+            ->orderByDesc('id')
+            ->get();
+
+        $serviceQuery = CustomerService::with('customer')
+            ->where('member_status', 'ACTIVE');
+
+        $this->applyTenantFilter($serviceQuery);
+
+        $services = $serviceQuery
+            ->orderByDesc('id')
+            ->get();
 
         return view(
-        'billing.invoice.index',
-        compact(
-            'invoices',
-            'services'
-        )
-      );
+            'billing.invoice.index',
+            compact(
+                'invoices',
+                'services'
+            )
+        );
     }
 
-    
+    /**
+     * Membuat invoice secara manual.
+     */
+    /**
+ * Membuat invoice secara manual.
+ */
+    public function manualGenerate(
+        Request $request,
+        WhatsAppSenderService $whatsAppSender
+    ) {
+        $validated = $request->validate([
+            'service_id' => ['required', 'integer'],
+            'duration' => ['required', 'integer', 'min:1', 'max:24'],
+        ]);
 
- public function manualGenerate(Request $request)
- {
-    $service = CustomerService::findOrFail(
-        $request->service_id
-    );
+        $service = $this->findServiceForCurrentUser(
+            $validated['service_id']
+        );
 
-    $duration =
-    (int) $request->duration;
+        $duration = (int) $validated['duration'];
+        $accountId = (int) $service->account_id;
 
-      $lastInvoice = Invoice::where(
-        'service_id',
-        $service->id
-    )
-    ->whereNotNull(
-        'coverage_end'
-    )
-    ->orderByDesc(
-        'coverage_end'
-    )
-    ->first();
-
-    if ($lastInvoice && $lastInvoice->coverage_end) {
-
-    $startDate = Carbon::parse(
-        $lastInvoice->coverage_end
-    )->addDay();
-
-} else {
-
-    /*
-    |--------------------------------------------------------------------------
-    | FIRST INVOICE FOLLOW ACTIVATION DATE
-    |--------------------------------------------------------------------------
-    */
-
-    $startDate = Carbon::parse(
-        $service->activation_date
-    );
-}
-
-    $endDate = (clone $startDate)
-        ->addMonths($duration)
-        ->subDay();
-
-    $dueDate = Carbon::parse(
-    $service->activation_date
-    )->addMonths($duration);
-
-   if ($duration == 1) {
-
-        $period =
-            $dueDate->format('F Y');
-
-    } else {
-
-        $period =
-            $startDate->format('d M Y')
-            . ' - '
-            . $endDate->format('d M Y');
-    }
-        
-        $duration
-        .
-        ' Month';
-
-        $existingInvoice = Invoice::where(
-            'service_id',
-            $service->id
-        )
-        ->where(
-            'period',
-            $period
-        )
-        ->first();
-
-        if ($existingInvoice) {
-
+        if (!$service->activation_date) {
             return back()->with(
                 'error',
-                'Invoice already exists'
+                'Tanggal aktivasi service belum tersedia.'
             );
+        }
 
-        $duration =
-    (int) $request->duration;
-    }
+        $lastInvoice = Invoice::query()
+            ->where('account_id', $accountId)
+            ->where('service_id', $service->id)
+            ->whereNotNull('coverage_end')
+            ->orderByDesc('coverage_end')
+            ->first();
 
-    $setting = BillingSetting::first();
-        $lastInvoice = Invoice::orderByDesc('id')
+        $startDate = $lastInvoice?->coverage_end
+            ? Carbon::parse($lastInvoice->coverage_end)->addDay()
+            : Carbon::parse($service->activation_date);
+
+        $endDate = $startDate->copy()
+            ->addMonthsNoOverflow($duration)
+            ->subDay();
+
+        $dueDate = $startDate->copy()
+            ->addMonthsNoOverflow($duration);
+
+        $period = $duration === 1
+            ? $dueDate->format('F Y')
+            : $startDate->format('d M Y')
+                . ' - '
+                . $endDate->format('d M Y');
+
+        $existingInvoice = Invoice::query()
+            ->where('account_id', $accountId)
+            ->where('service_id', $service->id)
+            ->whereDate(
+                'coverage_start',
+                $startDate->toDateString()
+            )
+            ->whereDate(
+                'coverage_end',
+                $endDate->toDateString()
+            )
+            ->exists();
+
+        if ($existingInvoice) {
+            return back()->with(
+                'error',
+                'Invoice untuk periode '
+                . $period
+                . ' sudah tersedia.'
+            );
+        }
+
+        $setting = BillingSetting::query()
+            ->where('account_id', $accountId)
+            ->first();
+
+        $invoicePrefix = $setting?->invoice_prefix ?? 'INV';
+
+        $lastTenantInvoice = Invoice::query()
+            ->where('account_id', $accountId)
+            ->orderByDesc('id')
             ->first();
 
         $lastNumber = 0;
 
-        if ($lastInvoice) {
-
-            $explode = explode(
+        if ($lastTenantInvoice?->invoice_number) {
+            $parts = explode(
                 '-',
-                $lastInvoice->invoice_number
+                $lastTenantInvoice->invoice_number
             );
 
-            $lastNumber =
-                (int) end($explode);
+            $lastNumber = (int) end($parts);
         }
 
-        $newNumber = str_pad(
+        $invoiceNumber = $invoicePrefix
+            . '-'
+            . now()->format('Ym')
+            . '-'
+            . str_pad(
+                $lastNumber + 1,
+                4,
+                '0',
+                STR_PAD_LEFT
+            );
 
-            $lastNumber + 1,
+        $invoice = Invoice::query()->create([
+            'account_id' => $accountId,
+            'coverage_start' => $startDate->toDateString(),
+            'coverage_end' => $endDate->toDateString(),
+            'customer_id' => $service->customer_id,
+            'service_id' => $service->id,
+            'invoice_number' => $invoiceNumber,
+            'period' => $period,
+            'amount' => $service->price * $duration,
+            'due_date' => $dueDate->toDateString(),
+            'status' => 'UNPAID',
+        ]);
 
-            4,
+        if ((bool) $setting?->wa_notification) {
+            $this->sendInvoiceWhatsApp(
+                invoice: $invoice,
+                templateCode: 'invoice_generated',
+                referenceSuffix: 'GENERATED',
+                whatsAppSender: $whatsAppSender
+            );
+        }
 
-            '0',
+        return back()->with(
+            'success',
+            'Invoice periode '
+            . $period
+            . ' berhasil dibuat.'
+        );
+    }
 
-            STR_PAD_LEFT
-
+    /**
+     * Tandai invoice sebagai dibayar.
+     */
+    public function pay(
+        $id,
+        $paymentMethod = 'MANUAL',
+        $gatewayName = 'MANUAL PAYMENT',
+        ?WhatsAppSenderService $whatsAppSender = null
+    ) {
+        $whatsAppSender ??= app(
+            WhatsAppSenderService::class
         );
 
-        $invoiceNumber =
-            'INV-' .
-            now()->format('Ym') .
-            '-' .
-            $newNumber;
+        $invoice = $this->findInvoiceForCurrentUser($id);
 
-    Invoice::create([
+        if ($invoice->status === 'PAID') {
+            return back()->with(
+                'error',
+                'Invoice already paid'
+            );
+        }
 
-        'coverage_start' =>
-            $startDate,
+        Transaction::query()->create([
+            'account_id' => $invoice->account_id,
+            'invoice_id' => $invoice->id,
+            'customer_id' => $invoice->customer_id,
+            'payment_method' => $paymentMethod,
+            'gateway_name' => $gatewayName,
+            'transaction_reference' => 'MANUAL-' . time(),
+            'amount' => $invoice->amount,
+            'status' => 'SUCCESS',
+            'paid_at' => now(),
+        ]);
 
-        'coverage_end' =>
-            $endDate,
+        $invoice->update([
+            'status' => 'PAID',
+            'paid_at' => now(),
+            'payment_method' => $paymentMethod,
+            'gateway_name' => $gatewayName,
+        ]);
 
-        'customer_id' =>
-            $service->customer_id,
+        $remainingInvoice = Invoice::query()
+            ->where('account_id', $invoice->account_id)
+            ->where('customer_id', $invoice->customer_id)
+            ->where('status', 'UNPAID')
+            ->count();
 
-        'service_id' =>
-            $service->id,
+        if ($remainingInvoice === 0) {
+            $services = CustomerService::query()
+                ->where('account_id', $invoice->account_id)
+                ->where('customer_id', $invoice->customer_id)
+                ->get();
 
-        'invoice_number' =>
-            $invoiceNumber,
+            foreach ($services as $service) {
+                $service->update([
+                    'member_status' => 'ACTIVE',
+                    'status' => 'ACTIVE',
+                ]);
 
-        'period' =>
-            $period,
+                SuspendService::unsuspend($service);
+            }
+        }
 
-        'amount' =>
-            $service->price * $duration,
-        'due_date' =>
-             $dueDate,
-        'status' =>
-            'UNPAID'
-        
-       
+        $setting = BillingSetting::query()
+            ->where('account_id', $invoice->account_id)
+            ->first();
 
-    ]);
+        if ((bool) $setting?->wa_notification) {
+            $this->sendInvoiceWhatsApp(
+                invoice: $invoice,
+                templateCode: 'payment_paid',
+                referenceSuffix: 'PAID',
+                whatsAppSender: $whatsAppSender
+            );
+        }
 
-    return back()->with(
-        'success',
-        'Invoice created successfully'
-    );
- }
+        return back()->with(
+            'success',
+            'Invoice paid successfully'
+        );
+    }
 
- public function pay(
-
-    $id,
-
-    $paymentMethod = 'MANUAL',
-
-    $gatewayName = 'MANUAL PAYMENT'
-
-    )
+    /**
+     * Membatalkan invoice.
+     */
+    public function cancel($id)
     {
-    $invoice = Invoice::findOrFail($id);
-
-    // already paid
-    if ($invoice->status == 'PAID') {
-
-        return back()->with(
-            'error',
-            'Invoice already paid'
-        );
-    }
-
-    // create transaction
-    Transaction::create([
-
-        'invoice_id' =>
-            $invoice->id,
-
-        'customer_id' =>
-            $invoice->customer_id,
-
-        'payment_method' =>
-                $paymentMethod,
-
-        'gateway_name' =>
-                $gatewayName,
-
-        'transaction_reference' =>
-            'MANUAL-' . time(),
-
-        'amount' =>
-            $invoice->amount,
-
-        'status' =>
-            'SUCCESS',
-
-        'paid_at' =>
-            now()
-
-    ]);
-
-    // update invoice
-    $invoice->update([
-
-        'status' =>
-            'PAID',
-
-        'paid_at' =>
-            now(),
-
-       'payment_method' =>
-            $paymentMethod
-
-    ]);
-
-    // activate member if no unpaid invoice
-    $remainingInvoice = Invoice::where(
-        'customer_id',
-        $invoice->customer_id
-    )
-    ->where(
-        'status',
-        'UNPAID'
-    )
-    ->count();
-
-    if ($remainingInvoice == 0) {
-
-        $services = CustomerService::where(
-            'customer_id',
-            $invoice->customer_id
-        )->get();
-
-        foreach ($services as $service) {
-
-            $service->update([
-
-                'member_status' =>
-                    'ACTIVE',
-
-                'status' =>
-                    'ACTIVE'
-
-            ]);
-
-            SuspendService::unsuspend(
-                $service
-            );
-        }
-    }
-
-    // send whatsapp payment notification
-    try {
-
-        $invoice->load(
-            'service.customer'
+        $invoice = $this->findInvoiceForCurrentUser(
+            $id
         );
 
-        $customer =
-            $invoice->service->customer;
-
-        if ($customer?->phone) {
-
-            $message =
-                WhatsAppTemplateService::render(
-                    'payment_paid',
-                    $invoice
-                );
-
-            $response = Http::post(
-                'http://172.4.1.3:3001/send-message',
-                [
-
-                    'number' =>
-                        $customer->phone,
-
-                    'message' =>
-                        $message
-
-                ]
-            );
-
-            WhatsAppLog::create([
-
-                'customer_name' =>
-                    $customer->full_name,
-
-                'phone_number' =>
-                    $customer->phone,
-
-                'message' =>
-                    $message,
-
-                'status' =>
-                    $response->successful()
-                        ? 'SENT'
-                        : 'FAILED',
-
-                'reference' =>
-                    $invoice->invoice_number
-
-            ]);
-        }
-
-    } catch (\Exception $e) {
-
-        \Log::error(
-            'Payment WA Error: '
-            . $e->getMessage()
-        );
-    }
-
-    return back()->with(
-        'success',
-        'Invoice paid successfully'
-    );
-}
- public function cancel($id)
- {
-    $invoice = Invoice::findOrFail($id);
-
-    Transaction::where(
-        'invoice_id',
-        $invoice->id
-    )->delete();
-
-    $invoice->delete();
-
-    return back()->with(
-        'success',
-        'Invoice cancelled successfully'
-    );
- }
-
- public function show($id)
-{
-    $invoice = Invoice::with([
-
-        'customer',
-        'service',
-        'transactions'
-
-    ])->findOrFail($id);
-
-    $service = CustomerService::find(
-        $invoice->service_id
-    );
-
-    return view(
-
-        'billing.invoice.show',
-
-        compact(
-            'invoice',
-            'service'
+        Transaction::where(
+            'account_id',
+            $invoice->account_id
         )
+            ->where(
+                'invoice_id',
+                $invoice->id
+            )
+            ->delete();
 
-    );
-}
- 
-
-
-public function sendReminder($id)
-{
-    $invoice = Invoice::with(
-        'service.customer'
-    )->findOrFail($id);
-
-    $customer =
-        $invoice->service->customer;
-
-    if (!$customer?->phone) {
+        $invoice->delete();
 
         return back()->with(
-            'error',
-            'Customer phone not found'
+            'success',
+            'Invoice cancelled successfully'
         );
     }
 
-    $message =
-        WhatsAppTemplateService::render(
-            'invoice_reminder',
-            $invoice
-        );
-
-    $status = 'PENDING';
-
-    try {
-
-        $response = Http::post(
-            'http://172.4.1.3:3001/send-message',
+    /**
+     * Detail invoice.
+     */
+    public function show($id)
+    {
+        $invoice = $this->findInvoiceForCurrentUser(
+            $id,
             [
-
-                'number' =>
-                    $customer->phone,
-
-                'message' =>
-                    $message
-
+                'customer',
+                'service',
+                'transactions',
             ]
         );
 
-        $status =
+        $service = CustomerService::where(
+            'account_id',
+            $invoice->account_id
+        )
+            ->find(
+                $invoice->service_id
+            );
 
-            $response->successful()
-                ? 'SENT'
-                : 'FAILED';
-
-    } catch (\Exception $e) {
-
-        $status = 'FAILED';
-
-        \Log::error(
-            'Manual Reminder Error: '
-            . $e->getMessage()
+        return view(
+            'billing.invoice.show',
+            compact(
+                'invoice',
+                'service'
+            )
         );
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | ALWAYS SAVE HISTORICAL LOG
-    |--------------------------------------------------------------------------
-    */
-
-    WhatsAppLog::create([
-
-        'customer_name' =>
-            $customer->full_name,
-
-        'phone_number' =>
-            $customer->phone,
-
-        'message' =>
-            $message,
-
-        'status' =>
-            $status,
-
-        'reference' =>
-            $invoice->invoice_number
-
-    ]);
-
-    return back()->with(
-        'success',
-        'Reminder processed successfully'
-    );
-}
-
- public function bulkReminder(Request $request)
-{
-    if (
-        !$request->invoice_ids
+    /**
+     * Mengirim reminder satu invoice.
+     */
+    public function sendReminder(
+        $id,
+        WhatsAppSenderService $whatsAppSender
     ) {
+        $invoice = $this->findInvoiceForCurrentUser($id);
+
+        $sent = $this->sendInvoiceWhatsApp(
+            invoice: $invoice,
+            templateCode: 'invoice_reminder',
+            referenceSuffix: 'REMINDER-MANUAL',
+            whatsAppSender: $whatsAppSender
+        );
 
         return back()->with(
-            'error',
-            'No invoice selected'
+            $sent ? 'success' : 'error',
+            $sent
+                ? 'Reminder berhasil dikirim.'
+                : 'Reminder gagal dikirim.'
         );
     }
 
-    $invoices = Invoice::with(
-        'service.customer'
-    )->whereIn(
-        'id',
-        $request->invoice_ids
-    )->get();
+    /**
+     * Mengirim reminder beberapa invoice.
+     */
+    public function bulkReminder(
+        Request $request,
+        WhatsAppSenderService $whatsAppSender
+    ) {
+        $validated = $request->validate([
+            'invoice_ids' => ['required', 'array'],
+            'invoice_ids.*' => ['integer'],
+        ]);
 
-    foreach ($invoices as $invoice) {
+        $query = Invoice::query()
+            ->whereIn(
+                'id',
+                $validated['invoice_ids']
+            );
 
-        try {
+        $this->applyTenantFilter($query);
 
-            $customer =
-                $invoice->service->customer;
+        $invoices = $query->get();
 
-            if (!$customer?->phone) {
+        if ($invoices->isEmpty()) {
+            return back()->with(
+                'error',
+                'No accessible invoice selected'
+            );
+        }
 
-                continue;
+        $sentCount = 0;
+        $failedCount = 0;
+
+        foreach ($invoices as $invoice) {
+            $sent = $this->sendInvoiceWhatsApp(
+                invoice: $invoice,
+                templateCode: 'invoice_reminder',
+                referenceSuffix: 'REMINDER-MANUAL',
+                whatsAppSender: $whatsAppSender
+            );
+
+            if ($sent) {
+                $sentCount++;
+            } else {
+                $failedCount++;
             }
+        }
 
-            $message =
-                WhatsAppTemplateService::render(
-                    'invoice_reminder',
-                    $invoice
+        return back()->with(
+            $failedCount === 0 ? 'success' : 'warning',
+            'Bulk reminder selesai. Sent: '
+            . $sentCount
+            . ', Failed: '
+            . $failedCount
+            . '.'
+        );
+    }
+
+    /**
+     * Cetak invoice PDF.
+     */
+    public function print($id)
+    {
+        $invoice = $this->findInvoiceForCurrentUser(
+            $id,
+            [
+                'customer',
+                'service',
+                'transactions',
+            ]
+        );
+
+        $service = CustomerService::where(
+            'account_id',
+            $invoice->account_id
+        )
+            ->find(
+                $invoice->service_id
+            );
+
+        /*
+        |--------------------------------------------------------------------------
+        | COMPANY SETTING SESUAI TENANT INVOICE
+        |--------------------------------------------------------------------------
+        */
+
+        $company = CompanySetting::where(
+            'account_id',
+            $invoice->account_id
+        )->first();
+
+        $pdf = Pdf::loadView(
+            'pdf.invoice',
+            compact(
+                'invoice',
+                'service',
+                'company'
+            )
+        );
+
+        return $pdf->stream(
+            $invoice->invoice_number
+            . '.pdf'
+        );
+    }
+
+    /**
+    /**
+     * Mengirim WhatsApp dari session tenant
+     * kepada customer milik tenant tersebut.
+     */
+    private function sendInvoiceWhatsApp(
+        Invoice $invoice,
+        string $templateCode,
+        string $referenceSuffix,
+        WhatsAppSenderService $whatsAppSender
+    ): bool {
+        try {
+            $invoice->load([
+                'account',
+                'service.customer',
+                'service.package',
+                'service.nas',
+            ]);
+
+            $account = $invoice->account;
+            $service = $invoice->service;
+            $customer = $service?->customer;
+
+            if (
+                !$account
+                || !$service
+                || !$customer
+                || blank($customer->phone)
+            ) {
+                Log::warning(
+                    'Invoice WhatsApp dilewati karena data tidak lengkap.',
+                    [
+                        'invoice_id' => $invoice->id,
+                        'invoice_number' => $invoice->invoice_number,
+                        'account_id' => $invoice->account_id,
+                    ]
                 );
 
-            $response = Http::post(
-                'http://172.4.1.3:3001/send-message',
+                return false;
+            }
+
+            $tenantValid =
+                (int) $account->id === (int) $invoice->account_id
+                && (int) $service->account_id === (int) $invoice->account_id
+                && (int) $customer->account_id === (int) $invoice->account_id;
+
+            if (!$tenantValid) {
+                Log::error(
+                    'Invoice WhatsApp dibatalkan karena tenant mismatch.',
+                    [
+                        'invoice_id' => $invoice->id,
+                        'invoice_account_id' => $invoice->account_id,
+                        'account_id' => $account->id,
+                        'service_account_id' => $service->account_id,
+                        'customer_account_id' => $customer->account_id,
+                    ]
+                );
+
+                return false;
+            }
+
+            $message = WhatsAppTemplateService::render(
+                code: $templateCode,
+                invoice: $invoice,
+                accountId: (int) $invoice->account_id
+            );
+
+            if (blank($message)) {
+                Log::warning(
+                    'Template WhatsApp invoice tidak tersedia atau tidak aktif.',
+                    [
+                        'invoice_id' => $invoice->id,
+                        'invoice_number' => $invoice->invoice_number,
+                        'account_id' => $invoice->account_id,
+                        'template_code' => $templateCode,
+                    ]
+                );
+
+                return false;
+            }
+
+            return $whatsAppSender
+                ->sendFromAccountToCustomer(
+                    senderAccount: $account,
+                    customerName:
+                        $customer->full_name
+                        ?? $customer->name
+                        ?? 'Customer',
+                    customerPhone: $customer->phone,
+                    message: $message,
+                    reference:
+                        $invoice->invoice_number
+                        . '-'
+                        . $referenceSuffix
+                );
+        } catch (\Throwable $exception) {
+            Log::error(
+                'Invoice WhatsApp Error.',
                 [
-
-                    'number' =>
-                        $customer->phone,
-
-                    'message' =>
-                        $message
-
+                    'invoice_id' => $invoice->id,
+                    'invoice_number' => $invoice->invoice_number,
+                    'account_id' => $invoice->account_id,
+                    'message' => $exception->getMessage(),
+                    'file' => $exception->getFile(),
+                    'line' => $exception->getLine(),
                 ]
             );
 
-            WhatsAppLog::create([
-
-                'customer_name' =>
-                    $customer->full_name,
-
-                'phone_number' =>
-                    $customer->phone,
-
-                'message' =>
-                    $message,
-
-                'status' =>
-                    $response->successful()
-                        ? 'SENT'
-                        : 'FAILED',
-
-                'reference' =>
-                    $invoice->invoice_number
-
-            ]);
-
-        } catch (\Exception $e) {
-
-            \Log::error(
-                'Bulk Reminder Error: '
-                . $e->getMessage()
-            );
+            return false;
         }
     }
 
-    return back()->with(
-        'success',
-        'Bulk reminder sent successfully'
-    );
- }
+    /**
+     * Tambahkan filter account_id pada query.
+     *
+     * SUPER_ADMIN melihat semua tenant.
+     * User tenant hanya melihat account_id sendiri.
+     */
+    private function applyTenantFilter(
+        Builder $query
+    ): Builder {
+        $loginUser = auth()->user();
 
- public function print($id)
- {
-    $invoice = Invoice::with([
+        if ($loginUser->role === 'SUPER_ADMIN') {
+            return $query;
+        }
 
-        'customer',
-        'service',
-        'transactions'
+        if (is_null($loginUser->account_id)) {
+            abort(
+                403,
+                'User is not connected to an account'
+            );
+        }
 
-    ])->findOrFail($id);
+        return $query->where(
+            $query->getModel()->qualifyColumn(
+                'account_id'
+            ),
+            $loginUser->account_id
+        );
+    }
 
-    $service = CustomerService::find(
-        $invoice->service_id
-    );
+    /**
+     * Mencari invoice yang boleh diakses user login.
+     */
+    private function findInvoiceForCurrentUser(
+        $id,
+        array $relations = []
+    ): Invoice {
+        $query = Invoice::query();
 
-    $company =
-        CompanySetting::first();
+        if (!empty($relations)) {
+            $query->with($relations);
+        }
 
-    $pdf = Pdf::loadView(
+        $this->applyTenantFilter($query);
 
-        'pdf.invoice',
+        return $query->findOrFail($id);
+    }
 
-        compact(
+    /**
+     * Mencari service yang boleh diakses user login.
+     */
+    private function findServiceForCurrentUser(
+        $id
+    ): CustomerService {
+        $query = CustomerService::with(
+            'customer'
+        );
 
-            'invoice',
-            'service',
-            'company'
+        $this->applyTenantFilter($query);
 
-        )
-
-    );
-
-    return $pdf->stream(
-
-        $invoice->invoice_number . '.pdf'
-
-    );
- }
+        return $query->findOrFail($id);
+    }
 }

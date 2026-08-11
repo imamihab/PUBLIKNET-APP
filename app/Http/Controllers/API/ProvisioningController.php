@@ -69,23 +69,66 @@ class ProvisioningController extends Controller
 
     public function validateUsername(
     Request $request
-    ) {
+) {
+    $loginUser = auth()->user();
 
-    $exists = \App\Models\CustomerService
-        ::where(
+    if (!$loginUser) {
+        return response()->json([
+            'available' => false,
+            'message' => 'Unauthenticated',
+        ], 401);
+    }
+
+    $validated = $request->validate([
+        'username' => [
+            'required',
+            'string',
+            'max:255',
+        ],
+
+        'account_id' => [
+            'nullable',
+            'integer',
+        ],
+    ]);
+
+    if ($loginUser->role === 'SUPER_ADMIN') {
+        $accountId = $validated['account_id']
+            ?? null;
+
+        if (!$accountId) {
+            return response()->json([
+                'available' => false,
+                'message' => 'Pilih tenant terlebih dahulu.',
+            ], 422);
+        }
+    } else {
+        if (is_null($loginUser->account_id)) {
+            return response()->json([
+                'available' => false,
+                'message' =>
+                    'User is not connected to an account',
+            ], 403);
+        }
+
+        $accountId = $loginUser->account_id;
+    }
+
+    $exists = \App\Models\CustomerService::query()
+        ->where(
+            'account_id',
+            $accountId
+        )
+        ->where(
             'username',
-            $request->username
+            $validated['username']
         )
         ->exists();
 
     return response()->json([
-
-        'available' => !$exists
-
-     ]);
-   
-  }
-
+        'available' => !$exists,
+    ]);
+}
     public function packagePreview(
     $id
 ) {

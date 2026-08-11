@@ -1,285 +1,700 @@
 @extends('layouts.app')
 
+
+@push('styles')
+<style>
+    .member-detail-page {
+        padding: 0 0 30px;
+    }
+
+    .member-detail-header {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 22px;
+        padding: 26px 28px;
+        border-radius: 20px;
+        background:
+            radial-gradient(circle at 82% 2%, rgba(255,255,255,.09) 0 15%, transparent 15.5%),
+            radial-gradient(circle at 92% 92%, rgba(255,255,255,.07) 0 18%, transparent 18.5%),
+            linear-gradient(105deg, #182758 0%, #1d347b 34%, #294ba4 63%, #3569dc 100%);
+        box-shadow: 0 16px 38px rgba(24, 39, 88, .18);
+    }
+
+    .member-detail-header::after {
+        position: absolute;
+        right: -50px;
+        bottom: -95px;
+        width: 220px;
+        height: 220px;
+        border: 1px solid rgba(255,255,255,.07);
+        border-radius: 50%;
+        content: "";
+    }
+
+    .member-profile-wrap {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+    }
+
+    .member-avatar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 72px;
+        min-width: 72px;
+        height: 72px;
+        border: 1px solid rgba(255,255,255,.25);
+        border-radius: 18px;
+        background: rgba(255,255,255,.16);
+        color: #fff;
+        font-size: 30px;
+        backdrop-filter: blur(8px);
+    }
+
+    .member-header-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin-bottom: 5px;
+        color: rgba(255,255,255,.72);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .09em;
+        text-transform: uppercase;
+    }
+
+    .member-name {
+        margin: 0 0 7px;
+        color: #fff;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -.02em;
+    }
+
+    .member-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 14px;
+        color: rgba(255,255,255,.82);
+        font-size: 12px;
+    }
+
+    .member-meta-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .member-meta-item strong {
+        color: #fff;
+    }
+
+    .member-back-btn {
+        position: relative;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 42px;
+        padding: 0 16px;
+        border: 1px solid rgba(255,255,255,.28);
+        border-radius: 12px;
+        background: rgba(255,255,255,.12);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        backdrop-filter: blur(8px);
+        transition: .2s ease;
+    }
+
+    .member-back-btn:hover {
+        background: #fff;
+        color: #1d4ed8;
+        transform: translateY(-1px);
+    }
+
+    .member-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .member-status-pill::before {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        content: "";
+    }
+
+    .member-status-active {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .member-status-danger {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .member-status-secondary {
+        background: #e2e8f0;
+        color: #475569;
+    }
+
+    .member-status-online {
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+
+    .member-status-offline {
+        background: #e2e8f0;
+        color: #334155;
+    }
+
+    .member-summary-card {
+        overflow: hidden;
+        margin-bottom: 24px;
+        border: 1px solid #e8edf3;
+        border-radius: 20px;
+        background: #fff;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, .05);
+    }
+
+    .member-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .member-summary-item {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 110px;
+        padding: 20px;
+        border-right: 1px solid #eef2f7;
+    }
+
+    .member-summary-item:last-child {
+        border-right: 0;
+    }
+
+    .member-summary-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 46px;
+        min-width: 46px;
+        height: 46px;
+        border-radius: 14px;
+        font-size: 20px;
+    }
+
+    .summary-blue {
+        background: #dbeafe;
+        color: #2563eb;
+    }
+
+    .summary-green {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .summary-amber {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .summary-red {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+    .member-summary-label {
+        margin-bottom: 5px;
+        color: #94a3b8;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .member-summary-value {
+        color: #0f172a;
+        font-size: 15px;
+        font-weight: 800;
+    }
+
+    .member-summary-value-danger {
+        color: #dc2626;
+        font-size: 19px;
+    }
+
+    .member-info-card {
+        height: 100%;
+        overflow: hidden;
+        border: 1px solid #e8edf3;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, .05);
+    }
+
+    .member-info-card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 72px;
+        padding: 16px 18px;
+        border-bottom: 1px solid #dbeafe;
+        background: linear-gradient(180deg, #eff6ff 0%, #f8fbff 100%);
+    }
+
+    .member-info-heading {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+    }
+
+    .member-info-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        font-size: 18px;
+    }
+
+    .icon-profile {
+        background: #dbeafe;
+        color: #2563eb;
+    }
+
+    .icon-payment {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .icon-internet {
+        background: #e2e8f0;
+        color: #334155;
+    }
+
+    .member-info-title {
+        margin: 0;
+        color: #0f172a;
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: -.01em;
+    }
+
+    .member-info-subtitle {
+        margin-top: 2px;
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 500;
+    }
+
+    .member-info-body {
+        padding: 8px 20px 20px;
+    }
+
+    .member-detail-table {
+        margin-bottom: 0;
+    }
+
+    .member-detail-table td {
+        padding: 13px 0;
+        border-bottom: 1px solid #f1f5f9;
+        color: #0f172a;
+        font-size: 13px;
+        vertical-align: top;
+    }
+
+    .member-detail-table tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .member-detail-table td:first-child {
+        color: #94a3b8;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .member-detail-table td:last-child {
+        font-weight: 700;
+        text-align: right;
+        word-break: break-word;
+    }
+
+    .member-info-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px 0;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .member-info-row:last-child {
+        border-bottom: 0;
+    }
+
+    .member-info-label {
+        color: #94a3b8;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .member-info-value {
+        max-width: 62%;
+        color: #0f172a;
+        font-size: 13px;
+        font-weight: 700;
+        text-align: right;
+        word-break: break-word;
+    }
+
+    .member-code {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 9px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #f8fafc;
+        color: #334155;
+        font-family: monospace;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .member-action-card {
+        margin-top: 24px;
+        overflow: hidden;
+        border: 1px solid #e8edf3;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, .05);
+    }
+
+    .member-action-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 20px;
+        border-bottom: 1px solid rgba(255,255,255,.12);
+        background: linear-gradient(135deg, #2563eb, #1d4ed8);
+        color: #fff;
+        font-size: 15px;
+        font-weight: 800;
+    }
+
+    .member-action-body {
+        padding: 20px;
+    }
+
+    .member-action-card .btn {
+        min-height: 42px;
+        padding-inline: 16px;
+        border-radius: 11px !important;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .member-action-card .btn i {
+        margin-right: 4px;
+    }
+
+    .member-action-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-top: 18px;
+        padding: 13px 14px;
+        border: 1px solid #bfdbfe;
+        border-radius: 12px;
+        background: #eff6ff;
+        color: #1e40af;
+        font-size: 13px;
+    }
+
+    .member-edit-modal .modal-content,
+    .edit-member-modal .modal-content {
+        overflow: hidden;
+        border-radius: 24px;
+    }
+
+    .member-modal-header {
+        padding: 20px 24px;
+        border-bottom: 1px solid #eef2f7;
+    }
+
+    .member-modal-body {
+        padding: 24px;
+    }
+
+    .member-modal-footer {
+        padding: 16px 24px;
+        border-top: 1px solid #eef2f7;
+    }
+
+    @media (max-width: 991.98px) {
+        .member-summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .member-summary-item:nth-child(2) {
+            border-right: 0;
+        }
+
+        .member-summary-item:nth-child(-n+2) {
+            border-bottom: 1px solid #eef2f7;
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        .member-detail-header {
+            flex-direction: column;
+            align-items: stretch;
+            padding: 22px 20px;
+        }
+
+        .member-profile-wrap {
+            align-items: flex-start;
+        }
+
+        .member-name {
+            font-size: 23px;
+        }
+
+        .member-back-btn {
+            width: 100%;
+        }
+
+        .member-summary-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .member-summary-item,
+        .member-summary-item:nth-child(2) {
+            border-right: 0;
+            border-bottom: 1px solid #eef2f7;
+        }
+
+        .member-summary-item:last-child {
+            border-bottom: 0;
+        }
+
+        .member-info-row {
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .member-info-value {
+            max-width: 100%;
+            text-align: left;
+        }
+    }
+</style>
+@endpush
+
 @section('content')
 
-<div class="container-fluid py-4">
+<div class="container-fluid member-detail-page">
 
-    <!-- PAGE HEADER -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="member-detail-header">
 
-        <div class="d-flex align-items-center">
+        <div class="member-profile-wrap">
 
-            <div
-                class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3"
-                style="
-                    width:70px;
-                    height:70px;
-                    font-size:30px;
-                "
-            >
-
+            <div class="member-avatar">
                 <i class="bi bi-person-fill"></i>
-
             </div>
 
             <div>
 
-                <h2 class="fw-bold mb-1">
+                <div class="member-header-eyebrow">
+                    <i class="bi bi-people-fill"></i>
+                    Member Detail
+                </div>
 
-                    {{ $service->customer->name }}
+                <h1 class="member-name">
+                    {{ $service->customer->full_name ?? $service->customer->name ?? '-' }}
+                </h1>
 
-                </h2>
+                <div class="member-meta">
 
-                <div class="d-flex align-items-center gap-3">
-
-                    <span class="text-muted">
-
-                        ID Pelanggan :
-
+                    <span class="member-meta-item">
+                        <i class="bi bi-person-badge"></i>
+                        ID Pelanggan:
                         <strong>
-
                             CUST-{{ str_pad($service->customer_id, 4, '0', STR_PAD_LEFT) }}
-
                         </strong>
-
                     </span>
 
-                    <span class="text-muted">
-
-                        Username :
-
+                    <span class="member-meta-item">
+                        <i class="bi bi-router"></i>
+                        Username:
                         <strong>
-
                             {{ $service->username }}
-
                         </strong>
-
                     </span>
 
-                   @if($service->customer == 'ACTIVE')
+                    @if($service->status == 'ACTIVE')
 
-                        <span class="badge bg-success">
-
+                        <span class="member-status-pill member-status-active">
                             ACTIVE
-
                         </span>
 
                     @elseif($service->status == 'INACTIVE')
 
-                        <span class="badge bg-danger">
-
+                        <span class="member-status-pill member-status-danger">
                             SUSPEND
-
                         </span>
 
                     @else
 
-                        <span class="badge bg-secondary">
-
+                        <span class="member-status-pill member-status-secondary">
                             {{ $service->status }}
-
                         </span>
 
                     @endif
+
                     @if($session)
 
-                        <span class="badge bg-primary">
-
+                        <span class="member-status-pill member-status-online">
                             PPP ONLINE
-
                         </span>
 
                     @else
 
-                        <span class="badge bg-dark">
-
+                        <span class="member-status-pill member-status-offline">
                             PPP OFFLINE
-
                         </span>
 
                     @endif
+
                 </div>
 
             </div>
 
         </div>
 
-        <div>
-
-            <a
-                href="/billing/member"
-                class="btn btn-outline-secondary rounded-3"
-            >
-
-                <i class="bi bi-arrow-left"></i>
-
-                Back
-
-            </a>
-
-        </div>
+        <a
+            href="/billing/member"
+            class="member-back-btn"
+        >
+            <i class="bi bi-arrow-left"></i>
+            Kembali
+        </a>
 
     </div>
 
-    <!-- SUMMARY CARD -->
-    <div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="member-summary-card">
 
-        <div class="card-body">
+        <div class="member-summary-grid">
 
-            <div class="row g-4">
+            <div class="member-summary-item">
 
-                <div class="col-lg-2">
-
-                    <div class="d-flex align-items-center">
-
-                        <div
-                            class="bg-primary bg-opacity-10 rounded-circle p-3 me-3"
-                        >
-
-                            <i
-                                class="bi bi-wifi text-primary"
-                                style="font-size:25px;"
-                            ></i>
-
-                        </div>
-
-                        <div>
-
-                            <small class="text-muted">
-                                Paket
-                            </small>
-
-                            <h6 class="fw-bold mb-0">
-
-                                {{ $service->package_name }}
-
-                            </h6>
-
-                        </div>
-
-                    </div>
-
+                <div class="member-summary-icon summary-blue">
+                    <i class="bi bi-wifi"></i>
                 </div>
 
-                <div class="col-lg-2">
-
-                    <div class="d-flex align-items-center">
-
-                        <div
-                            class="bg-success bg-opacity-10 rounded-circle p-3 me-3"
-                        >
-
-                            <i
-                                class="bi bi-credit-card text-success"
-                                style="font-size:25px;"
-                            ></i>
-
-                        </div>
-
-                        <div>
-
-                            <small class="text-muted">
-                                Billing Type
-                            </small>
-
-                            <h6 class="fw-bold mb-0">
-
-                                {{ $service->billing_type }}
-
-                            </h6>
-
-                        </div>
-
+                <div>
+                    <div class="member-summary-label">
+                        Paket
                     </div>
 
+                    <div class="member-summary-value">
+                        {{ $service->package_name }}
+                    </div>
                 </div>
 
-                <div class="col-lg-2">
+            </div>
 
-                    <div class="d-flex align-items-center">
+            <div class="member-summary-item">
 
-                        <div
-                            class="bg-warning bg-opacity-10 rounded-circle p-3 me-3"
-                        >
-
-                            <i
-                                class="bi bi-calendar-event text-warning"
-                                style="font-size:25px;"
-                            ></i>
-
-                        </div>
-
-                        <div>
-
-                            <small class="text-muted">
-                                Due Date
-                            </small>
-
-                            <h6 class="fw-bold mb-0">
-
-                                 @if($currentInvoice)
-
-                                {{
-                                    \Carbon\Carbon::parse(
-                                        $currentInvoice->due_date
-                                    )->format('d F Y')
-                                }}
-
-                            @else
-
-                                -
-
-                            @endif
-
-                            </h6>
-
-                        </div>
-
-                    </div>
-
+                <div class="member-summary-icon summary-green">
+                    <i class="bi bi-credit-card"></i>
                 </div>
 
-                <div class="col-lg-3">
-
-                    <div class="d-flex align-items-center">
-
-                        <div
-                            class="bg-danger bg-opacity-10 rounded-circle p-3 me-3"
-                        >
-
-                            <i
-                                class="bi bi-cash-stack text-danger"
-                                style="font-size:25px;"
-                            ></i>
-
-                        </div>
-
-                        <div>
-
-                            <small class="text-muted">
-                                Outstanding
-                            </small>
-
-                            <h5 class="fw-bold text-danger mb-0">
-
-                                Rp {{ number_format(
-
-                                    $currentInvoice?->amount ?? 0,
-
-                                    0,
-
-                                    ',',
-
-                                    '.'
-
-                                ) }}
-
-                            </h5>
-
-                        </div>
-
+                <div>
+                    <div class="member-summary-label">
+                        Billing Type
                     </div>
 
+                    <div class="member-summary-value">
+                        {{ $service->billing_type }}
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="member-summary-item">
+
+                <div class="member-summary-icon summary-amber">
+                    <i class="bi bi-calendar-event"></i>
+                </div>
+
+                <div>
+                    <div class="member-summary-label">
+                        Due Date
+                    </div>
+
+                    <div class="member-summary-value">
+                        @if($currentInvoice)
+
+                            {{
+                                \Carbon\Carbon::parse(
+                                    $currentInvoice->due_date
+                                )->format('d F Y')
+                            }}
+
+                        @else
+
+                            -
+
+                        @endif
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="member-summary-item">
+
+                <div class="member-summary-icon summary-red">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+
+                <div>
+                    <div class="member-summary-label">
+                        Outstanding
+                    </div>
+
+                    <div class="member-summary-value member-summary-value-danger">
+                        Rp {{
+                            number_format(
+                                $currentInvoice?->amount ?? 0,
+                                0,
+                                ',',
+                                '.'
+                            )
+                        }}
+                    </div>
                 </div>
 
             </div>
@@ -294,25 +709,22 @@
     <!-- CONTACT DETAIL -->
     <div class="col-lg-4">
 
-        <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="member-info-card">
 
-            <div
-                class="card-header bg-primary text-white rounded-top-4"
-            >
+            <div class="member-info-card-header">
 
-                <div class="d-flex justify-content-between align-items-center">
+                <div class="member-info-heading">
 
-                    <div class="d-flex align-items-center">
-
-                        <i class="bi bi-person-lines-fill me-2"></i>
-
-                        <strong>
-
-                            Contact Detail
-
-                        </strong>
-
+                    <div class="member-info-icon icon-profile">
+                        <i class="bi bi-person-lines-fill"></i>
                     </div>
+
+                    <div>
+                        <h5 class="member-info-title">Contact Detail</h5>
+                        <div class="member-info-subtitle">Informasi pelanggan dan kontak</div>
+                    </div>
+
+                </div>
 
                     <button
                         class="btn btn-light btn-sm rounded-3"
@@ -328,11 +740,9 @@
 
                 </div>
 
-            </div>
+            <div class="member-info-body">
 
-            <div class="card-body">
-
-                <table class="table table-borderless align-middle mb-0">
+                <table class="table table-borderless align-middle mb-0 member-detail-table">
 
                     <tr>
 
@@ -425,29 +835,28 @@
         <!-- PAYMENT DETAIL -->
         <div class="col-lg-4">
 
-            <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="member-info-card">
 
-                <div
-                    class="card-header bg-success text-white rounded-top-4"
-                >
+                <div class="member-info-card-header">
 
-                    <div class="d-flex align-items-center">
+                    <div class="member-info-heading">
 
-                        <i class="bi bi-credit-card-2-front me-2"></i>
+                        <div class="member-info-icon icon-payment">
+                            <i class="bi bi-credit-card-2-front"></i>
+                        </div>
 
-                        <strong>
-
-                            Payment Detail
-
-                        </strong>
+                        <div>
+                            <h5 class="member-info-title">Payment Detail</h5>
+                            <div class="member-info-subtitle">Ringkasan tagihan dan pembayaran</div>
+                        </div>
 
                     </div>
 
                 </div>
 
-                <div class="card-body">
+                <div class="member-info-body">
 
-                    <table class="table table-borderless align-middle">
+                    <table class="table table-borderless align-middle member-detail-table">
 
                         <tr>
                             <td width="45%">Profile</td>
@@ -581,29 +990,28 @@
         <!-- INTERNET DETAIL -->
         <div class="col-lg-4">
 
-            <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="member-info-card">
 
-                <div
-                    class="card-header bg-dark text-white rounded-top-4"
-                >
+                <div class="member-info-card-header">
 
-                    <div class="d-flex align-items-center">
+                    <div class="member-info-heading">
 
-                        <i class="bi bi-router-fill me-2"></i>
+                        <div class="member-info-icon icon-internet">
+                            <i class="bi bi-router-fill"></i>
+                        </div>
 
-                        <strong>
-
-                            Internet Detail
-
-                        </strong>
+                        <div>
+                            <h5 class="member-info-title">Internet Detail</h5>
+                            <div class="member-info-subtitle">Informasi PPPoE dan sesi aktif</div>
+                        </div>
 
                     </div>
 
                 </div>
 
-                <div class="card-body">
+                <div class="member-info-body">
 
-                    <table class="table table-borderless align-middle">
+                    <table class="table table-borderless align-middle member-detail-table">
 
                         <tr>
                             <td width="45%">PPPoE Username</td>
@@ -617,7 +1025,15 @@
 
                         <tr>
                             <td>NAS Router</td>
-                            <td>{{ $session->nasipaddress ?? '-' }}</td>
+                            <td>
+                                {{
+                                    $service->nas?->name
+                                    ?? $service->nas?->shortname
+                                    ?? $service->nas_ip
+                                    ?? $session?->nasipaddress
+                                    ?? '-'
+                                }}
+                            </td>
                         </tr>
 
                         <tr>
@@ -760,9 +1176,9 @@
     </div>
 
     <!-- ACTION -->
-    <div class="card border-0 shadow-sm rounded-4 mt-4">
+    <div class="member-action-card">
 
-        <div class="card-header bg-light">
+        <div class="member-action-header">
 
             <strong>
 
@@ -774,7 +1190,7 @@
 
         </div>
 
-        <div class="card-body">
+        <div class="member-info-body">
 
             <div class="d-flex flex-wrap gap-3">
 
@@ -809,26 +1225,16 @@
 
                     @endif
 
-                <button class="btn btn-info text-white rounded-3">
-
-                    <a
-                        href="{{ route(
-
-                            'billing.member.history',
-
-                            $service->id
-
-                        ) }}"
-                        class="btn btn-info text-white"
-                    >
-
-                        <i class="bi bi-clock-history"></i>
-
-                        Historical Pembayaran
-
-                    </a>
-
-                </button>
+                <a
+                    href="{{ route(
+                        'billing.member.history',
+                        $service->id
+                    ) }}"
+                    class="btn btn-info text-white rounded-3"
+                >
+                    <i class="bi bi-clock-history"></i>
+                    Historical Pembayaran
+                </a>
 
                 <button class="btn btn-success rounded-3">
 
@@ -862,7 +1268,7 @@
 
             </div>
 
-            <div class="alert alert-primary mt-4 mb-0">
+            <div class="member-action-note">
 
                 <i class="bi bi-info-circle"></i>
 
@@ -884,7 +1290,7 @@
 
     <div class="modal-dialog modal-lg">
 
-        <div class="modal-content rounded-4 border-0">
+        <div class="modal-content rounded-4 border-0 shadow member-edit-modal">
 
             <form
                 method="POST"
@@ -895,7 +1301,7 @@
 
                 @method('PUT')
 
-                <div class="modal-header">
+                <div class="modal-header member-modal-header">
 
                     <h5 class="modal-title">
 
@@ -911,7 +1317,7 @@
 
                 </div>
 
-                <div class="modal-body">
+                <div class="modal-body member-modal-body">
 
                     <div class="row g-3">
 
@@ -987,7 +1393,7 @@
 
                 </div>
 
-                <div class="modal-footer">
+                <div class="modal-footer member-modal-footer">
 
                     <button
                         class="btn btn-primary rounded-3"
@@ -1021,20 +1427,11 @@
 
             <!-- HEADER -->
             <div
-                class="modal-header border-0 text-white"
-                style="
-                    background:
-                        linear-gradient(
-                            135deg,
-                            #2563eb,
-                            #1d4ed8
-                        );
-                    padding:25px 30px;
-                "
+                class="modal-header member-modal-header"
             >
 
                 <h4
-                    class="modal-title fw-bold d-flex align-items-center gap-2"
+                    class="modal-title member-info-title d-flex align-items-center gap-2"
                 >
 
                     <i class="bi bi-pencil-square"></i>
@@ -1045,7 +1442,7 @@
 
                 <button
                     type="button"
-                    class="btn-close btn-close-white"
+                    class="btn-close"
                     data-bs-dismiss="modal"
                 ></button>
 
@@ -1065,18 +1462,10 @@
                 @method('PUT')
 
                 <!-- BODY -->
-                <div
-                    class="modal-body"
-                    style="
-                        background:#f8fafc;
-                        padding:30px;
-                    "
-                >
+                <div class="modal-body member-modal-body bg-light">
 
                     <!-- CUSTOMER INFO -->
-                    <div
-                        class="bg-white rounded-4 p-4 shadow-sm mb-4"
-                    >
+                    <div class="member-form-section mb-4">
 
                         <div
                             class="fw-bold mb-4 d-flex align-items-center gap-2"
@@ -1145,9 +1534,7 @@
                     </div>
 
                     <!-- PPP SERVICE -->
-                    <div
-                        class="bg-white rounded-4 p-4 shadow-sm"
-                    >
+                    <div class="member-form-section">
 
                         <div
                             class="fw-bold mb-4 d-flex align-items-center gap-2"
@@ -1180,30 +1567,52 @@
                             <div class="col-md-6">
 
                                 <label class="form-label">
-
                                     Package
-
                                 </label>
 
+                                @php
+                                    /*
+                                     * Data lama masih banyak yang service_package_id = null.
+                                     * Karena itu selected fallback ke package_name.
+                                     */
+                                    $selectedPackageId = old(
+                                        'package_id',
+                                        $service->service_package_id
+                                    );
+                                @endphp
+
                                 <select
-                                    name="package_name"
+                                    name="package_id"
                                     class="form-select"
+                                    required
                                 >
+                                    <option value="">
+                                        Pilih package
+                                    </option>
 
                                     @foreach($packages as $package)
+                                        @php
+                                            $isSelected =
+                                                filled($selectedPackageId)
+                                                    ? (string) $selectedPackageId === (string) $package->id
+                                                    : (string) $service->package_name === (string) $package->name;
+                                        @endphp
 
                                         <option
-                                            value="{{ $package->name }}"
-                                            {{ $service->package_name == $package->name ? 'selected' : '' }}
+                                            value="{{ $package->id }}"
+                                            {{ $isSelected ? 'selected' : '' }}
                                         >
-
                                             {{ $package->name }}
-
+                                            @if(isset($package->price))
+                                                — Rp {{ number_format($package->price, 0, ',', '.') }}
+                                            @endif
                                         </option>
-
                                     @endforeach
-
                                 </select>
+
+                                <div class="form-text">
+                                    Package, harga layanan, dan profil Radius akan mengikuti package yang dipilih.
+                                </div>
 
                             </div>
 
@@ -1224,6 +1633,80 @@
 
                             </div>
 
+                            <div class="col-md-6">
+
+                                <label class="form-label">
+
+                                    NAS Router
+
+                                </label>
+
+                                @php
+                                    $availableNas =
+                                        $nasOptions
+                                        ?? $nasList
+                                        ?? $nasRouters
+                                        ?? collect();
+
+                                    $currentNasId =
+                                        old(
+                                            'nas_id',
+                                            $service->nas_id
+                                            ?? $service->nas?->id
+                                        );
+                                @endphp
+
+                                <select
+                                    name="nas_id"
+                                    class="form-select"
+                                    required
+                                >
+                                    <option value="">
+                                        Pilih NAS tujuan
+                                    </option>
+
+                                    @foreach($availableNas as $nas)
+
+                                        <option
+                                            value="{{ $nas->id }}"
+                                            {{
+                                                (string) $currentNasId
+                                                === (string) $nas->id
+                                                    ? 'selected'
+                                                    : ''
+                                            }}
+                                        >
+                                            {{
+                                                $nas->shortname
+                                                ?? $nas->name
+                                                ?? $nas->nasname
+                                                ?? 'NAS #' . $nas->id
+                                            }}
+
+                                            @if(
+                                                filled(
+                                                    $nas->nasname
+                                                    ?? $nas->ip_address
+                                                    ?? null
+                                                )
+                                            )
+                                                — {{
+                                                    $nas->nasname
+                                                    ?? $nas->ip_address
+                                                }}
+                                            @endif
+                                        </option>
+
+                                    @endforeach
+                                </select>
+
+                                <div class="form-text">
+                                    Menentukan router/NAS tujuan autentikasi
+                                    dan layanan PPP member ini.
+                                </div>
+
+                            </div>
+
                         </div>
 
                     </div>
@@ -1231,10 +1714,7 @@
                 </div>
 
                 <!-- FOOTER -->
-                <div
-                    class="modal-footer border-0 bg-white"
-                    style="padding:20px 30px;"
-                >
+                <div class="modal-footer member-modal-footer bg-white">
 
                     <button
                         type="button"
@@ -1302,5 +1782,44 @@
 
 }
 
+
+.edit-member-modal .member-form-section {
+    padding: 22px;
+    border: 1px solid #e8edf3;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .04);
+}
+
+.edit-member-modal .modal-header {
+    background: #fff;
+}
+
+.edit-member-modal .modal-title i {
+    color: #2563eb;
+}
+
+.edit-member-modal .form-text {
+    margin-top: 7px;
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.edit-member-modal .btn-primary {
+    min-height: 44px;
+    font-weight: 700;
+}
+
+@media (max-width: 767.98px) {
+    .edit-member-modal .member-form-section {
+        padding: 18px;
+    }
+
+    .edit-member-modal .modal-body {
+        padding: 18px;
+    }
+}
+
 </style>
+
 @endsection

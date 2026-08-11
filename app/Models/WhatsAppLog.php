@@ -12,10 +12,22 @@ class WhatsAppLog extends Model
     protected $fillable = [
 
         'customer_name',
+        'account_id',
         'phone_number',
         'message',
         'status',
         'reference'
 
     ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
+
+    public function account()
+    {
+        return $this->belongsTo(
+            Account::class
+        );
+    }
 }

@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+    'base_url' => env(
+        'WHATSAPP_BASE_URL',
+        'http://172.4.1.3:3001'
+    ),
+
+    'platform_session_id' => (int) env(
+        'WHATSAPP_PLATFORM_SESSION_ID',
+        999999
+    ),
+    ],
+
+
 ];

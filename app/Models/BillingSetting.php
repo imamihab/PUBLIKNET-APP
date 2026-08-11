@@ -9,6 +9,7 @@ class BillingSetting extends Model
     protected $fillable = [
 
         'due_date',
+        'account_id',
         'minimum_generate_day',
         'suspend_deadline',
         'reminder_invoice_day',

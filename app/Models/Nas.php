@@ -12,6 +12,7 @@ class Nas extends Model
 
         'name',
         'short_name',
+        'account_id',
         'location',
 
         'ip_address',
@@ -34,10 +35,24 @@ class Nas extends Model
         );
     }
 
+    public function account()
+    {
+    return $this->belongsTo(
+        Account::class
+    );
+    }
+
     public function vpnAccounts()
     {
      return $this->hasMany(
         VpnAccount::class
      );
+    }
+
+    public function vpnConnections()
+    {
+    return $this->hasMany(
+        VpnConnection::class
+    );
     }
 }

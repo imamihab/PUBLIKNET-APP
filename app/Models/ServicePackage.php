@@ -9,6 +9,7 @@ class ServicePackage extends Model
     protected $fillable = [
 
         'package_code',
+        'account_id',
 
         'name',
 
@@ -52,5 +53,20 @@ class ServicePackage extends Model
         return $this->hasMany(
             CustomerService::class
         );
+    }
+
+    public function account()
+    {
+    return $this->belongsTo(
+        Account::class
+    );
+    }
+
+    public function services()
+    {
+    return $this->hasMany(
+        CustomerService::class,
+        'service_package_id'
+    );
     }
 }

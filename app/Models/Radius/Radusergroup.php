@@ -15,8 +15,16 @@ class Radusergroup extends Model
     public $timestamps = false;
 
     protected $fillable = [
+        'account_id',
+        'nas_id',
         'username',
         'groupname',
-        'priority'
+        'priority',
+    ];
+
+    protected $casts = [
+        'account_id' => 'integer',
+        'nas_id' => 'integer',
+        'priority' => 'integer',
     ];
 }

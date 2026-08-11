@@ -5,51 +5,57 @@ namespace App\Services;
 use App\Models\Radius\Radcheck;
 use App\Models\Radius\Radreply;
 use App\Models\Radius\Radusergroup;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class RadiusService
 {
     public static function createUser(
-        $username,
-        $password,
-        $profile
-    ) {
+        int $accountId,
+        string $nasIp,
+        string $username,
+        string $password,
+        string $profile
+    ): void {
+        $radiusNas = DB::connection('radius')
+            ->table('nas')
+            ->where('account_id', $accountId)
+            ->where('nasname', $nasIp)
+            ->first();
 
-        /*
-        |--------------------------------------------------------------------------
-        | radcheck
-        |--------------------------------------------------------------------------
-        */
+        if (!$radiusNas) {
+            throw new RuntimeException(
+                "NAS Radius tidak ditemukan untuk account_id {$accountId} "
+                . "dan IP {$nasIp}."
+            );
+        }
+
+        $radiusNasId = (int) $radiusNas->id;
 
         Radcheck::create([
-            'username'  => $username,
+            'account_id' => $accountId,
+            'nas_id' => $radiusNasId,
+            'username' => $username,
             'attribute' => 'Cleartext-Password',
-            'op'        => ':=',
-            'value'     => $password
+            'op' => ':=',
+            'value' => $password,
         ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | radreply
-        |--------------------------------------------------------------------------
-        */
 
         Radreply::create([
-            'username'  => $username,
+            'account_id' => $accountId,
+            'nas_id' => $radiusNasId,
+            'username' => $username,
             'attribute' => 'Mikrotik-Group',
-            'op'        => ':=',
-            'value'     => $profile
+            'op' => ':=',
+            'value' => $profile,
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | radusergroup
-        |--------------------------------------------------------------------------
-        */
-
         Radusergroup::create([
-            'username'  => $username,
+            'account_id' => $accountId,
+            'nas_id' => $radiusNasId,
+            'username' => $username,
             'groupname' => $profile,
-            'priority'  => 1
+            'priority' => 1,
         ]);
     }
 }

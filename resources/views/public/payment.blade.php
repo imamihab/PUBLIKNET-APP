@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
 
     <meta charset="UTF-8">
 
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
     <title>
-
-        Payment Invoice
-
+        Pembayaran {{ $invoice->invoice_number }}
     </title>
 
     <link
@@ -30,90 +30,119 @@
     >
 
     <style>
-
         body {
-
+            min-height: 100vh;
             background: #f4f7fb;
+            color: #0f172a;
             font-family: 'Inter', sans-serif;
-
         }
 
         .topbar {
-
+            padding: 24px 0;
+            color: #ffffff;
             background:
                 linear-gradient(
                     135deg,
                     #0d6efd,
                     #2563eb
                 );
-
-            padding: 24px 0;
-
-            color: white;
-
         }
 
         .payment-card {
-
-            border: none;
+            overflow: hidden;
+            border: 0;
             border-radius: 24px;
-
             box-shadow:
-                0 10px 30px rgba(0,0,0,.05);
-
+                0 10px 30px
+                rgba(15, 23, 42, 0.06);
         }
 
         .amount {
-
-            font-size: 52px;
-            font-weight: 700;
-
             color: #2563eb;
+            font-size: clamp(34px, 7vw, 52px);
+            font-weight: 700;
+            line-height: 1.15;
+        }
 
+        .method-option {
+            position: relative;
+            height: 100%;
+        }
+
+        .method-option input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
         }
 
         .method-card {
-
-            border: 2px solid #e5e7eb;
-
-            border-radius: 20px;
-
-            padding: 24px;
-
+            display: block;
+            height: 100%;
+            min-height: 145px;
+            padding: 22px;
             cursor: pointer;
-
-            transition: .3s;
-
+            border: 2px solid #e5e7eb;
+            border-radius: 18px;
+            background: #ffffff;
+            transition: 0.2s ease;
         }
 
         .method-card:hover {
+            border-color: #93c5fd;
+            transform: translateY(-2px);
+        }
 
+        .method-option input:checked + .method-card {
             border-color: #2563eb;
-            transform: translateY(-3px);
+            background: #eff6ff;
+            box-shadow:
+                0 0 0 4px
+                rgba(37, 99, 235, 0.10);
+        }
 
+        .method-check {
+            display: none;
+            color: #2563eb;
+        }
+
+        .method-option input:checked
+        + .method-card
+        .method-check {
+            display: inline-block;
+        }
+
+        .method-fee {
+            color: #64748b;
+            font-size: 13px;
         }
 
         .pay-btn {
-
-            height: 58px;
-
+            min-height: 58px;
+            border: 0;
             border-radius: 16px;
-
-            font-weight: 600;
-
-            font-size: 18px;
-
+            font-size: 17px;
+            font-weight: 700;
             background:
                 linear-gradient(
                     135deg,
                     #0d6efd,
                     #2563eb
                 );
-
-            border: none;
-
         }
 
+        .invoice-info {
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            background: #f8fafc;
+        }
+
+        .continue-card {
+            padding: 18px;
+            border: 1px solid #bfdbfe;
+            border-radius: 16px;
+            background: #eff6ff;
+        }
     </style>
 
 </head>
@@ -124,17 +153,13 @@
 
     <div class="container">
 
-        <h3 class="fw-bold mb-0">
-
+        <h3 class="fw-bold mb-1">
             PUBLIKNET
-
         </h3>
 
-        <small>
-
-            
-
-        </small>
+        <div class="small opacity-75">
+            Portal Pembayaran Pelanggan
+        </div>
 
     </div>
 
@@ -142,63 +167,100 @@
 
 <div class="container py-5">
 
+    @if(session('error'))
+
+        <div class="alert alert-danger alert-dismissible fade show">
+
+            {{ session('error') }}
+
+            <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"
+            ></button>
+
+        </div>
+
+    @endif
+
+    @if($errors->any())
+
+        <div class="alert alert-danger">
+
+            <div class="fw-semibold mb-2">
+                Pembayaran belum dapat diproses.
+            </div>
+
+            <ul class="mb-0">
+
+                @foreach($errors->all() as $error)
+
+                    <li>{{ $error }}</li>
+
+                @endforeach
+
+            </ul>
+
+        </div>
+
+    @endif
+
     <div class="card payment-card mb-4">
 
-        <div class="card-body p-5">
+        <div class="card-body p-4 p-lg-5">
 
-            <div class="row align-items-center">
+            <div class="row align-items-center g-4">
 
                 <div class="col-lg-7">
 
-                    <span
-                        class="badge
+                    @php
+                        $invoiceBadge = match(
+                            $invoice->status
+                        ) {
+                            'PAID' =>
+                                'bg-success',
 
-                            @if($invoice->status == 'PAID')
+                            'OVERDUE' =>
+                                'bg-danger',
 
-                                bg-success
+                            'CANCELLED' =>
+                                'bg-secondary',
 
-                            @elseif($invoice->status == 'OVERDUE')
+                            default =>
+                                'bg-warning text-dark',
+                        };
+                    @endphp
 
-                                bg-danger
-
-                            @else
-
-                                bg-warning text-dark
-
-                            @endif
-
-                            px-3 py-2">
-                    
-
+                    <span class="badge {{ $invoiceBadge }} px-3 py-2">
                         {{ $invoice->status }}
-
                     </span>
 
                     <div class="mt-4">
 
                         <div class="text-muted">
-
                             Total Tagihan
-
                         </div>
 
                         <div class="amount">
-
                             Rp {{ number_format(
                                 $invoice->amount,
                                 0,
                                 ',',
                                 '.'
                             ) }}
-
                         </div>
 
-                        <div class="text-danger fw-semibold">
+                        <div class="text-danger fw-semibold mt-2">
 
-                            Due:
-                            {{ \Carbon\Carbon::parse(
+                            Jatuh tempo:
+
+                            {{
                                 $invoice->due_date
-                            )->format('d M Y') }}
+                                    ? \Illuminate\Support\Carbon::parse(
+                                        $invoice->due_date
+                                    )->format('d M Y')
+                                    : '-'
+                            }}
 
                         </div>
 
@@ -210,7 +272,9 @@
 
                     <img
                         src="https://cdn-icons-png.flaticon.com/512/2489/2489756.png"
-                        width="220"
+                        width="200"
+                        class="img-fluid"
+                        alt="Pembayaran invoice"
                     >
 
                 </div>
@@ -226,105 +290,117 @@
         <div class="card-body p-4">
 
             <h5 class="fw-bold mb-4">
-
                 Detail Tagihan
-
             </h5>
 
-            <div class="row">
+            <div class="row g-3">
 
-                <div class="col-md-6 mb-3">
+                <div class="col-md-6">
 
-                    <small class="text-muted">
+                    <div class="invoice-info">
 
-                        Invoice Number
+                        <small class="text-muted">
+                            Invoice Number
+                        </small>
 
-                    </small>
-
-                    <div class="fw-semibold">
-
-                        {{ $invoice->invoice_number }}
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-6 mb-3">
-
-                    <small class="text-muted">
-
-                        Customer
-
-                    </small>
-
-                    <div class="fw-semibold">
-
-                        {{ $invoice->customer->full_name ?? '-' }}
+                        <div class="fw-semibold mt-1">
+                            {{ $invoice->invoice_number }}
+                        </div>
 
                     </div>
 
                 </div>
 
-                <div class="col-md-6 mb-3">
+                <div class="col-md-6">
 
-                    <small class="text-muted">
+                    <div class="invoice-info">
 
-                        Period
+                        <small class="text-muted">
+                            Customer
+                        </small>
 
-                    </small>
-
-                    <div class="fw-semibold">
-
-                        {{ $invoice->period }}
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-6 mb-3">
-
-                    <small class="text-muted">
-
-                        Package
-
-                    </small>
-
-                    <div class="fw-semibold">
-
-                        {{ $invoice->service->package_name ?? '-' }}
+                        <div class="fw-semibold mt-1">
+                            {{
+                                $invoice->customer?->full_name
+                                ?? '-'
+                            }}
+                        </div>
 
                     </div>
 
                 </div>
 
+                <div class="col-md-6">
 
-                <div class="col-md-6 mb-3">
+                    <div class="invoice-info">
 
-                    <small class="text-muted">
+                        <small class="text-muted">
+                            Periode
+                        </small>
 
-                        Payment Method
-
-                    </small>
-
-                    <div class="fw-semibold">
-
-                        {{ $invoice->payment_method ?? '-' }}
+                        <div class="fw-semibold mt-1">
+                            {{ $invoice->period ?: '-' }}
+                        </div>
 
                     </div>
 
                 </div>
 
-                <div class="col-md-6 mb-3">
+                <div class="col-md-6">
 
-                    <small class="text-muted">
+                    <div class="invoice-info">
 
-                        Status
+                        <small class="text-muted">
+                            Paket
+                        </small>
 
-                    </small>
+                        <div class="fw-semibold mt-1">
+                            {{
+                                $invoice
+                                    ->service
+                                    ?->package
+                                    ?->name
+                                ?? $invoice
+                                    ->service
+                                    ?->package_name
+                                ?? '-'
+                            }}
+                        </div>
 
-                    <div class="fw-semibold">
+                    </div>
 
-                        {{ $invoice->status }}
+                </div>
+
+                <div class="col-md-6">
+
+                    <div class="invoice-info">
+
+                        <small class="text-muted">
+                            Payment Method
+                        </small>
+
+                        <div class="fw-semibold mt-1">
+                            {{
+                                $invoice->payment_method
+                                ?: '-'
+                            }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="col-md-6">
+
+                    <div class="invoice-info">
+
+                        <small class="text-muted">
+                            Status
+                        </small>
+
+                        <div class="fw-semibold mt-1">
+                            {{ $invoice->status }}
+                        </div>
 
                     </div>
 
@@ -335,109 +411,305 @@
         </div>
 
     </div>
-     @if($invoice->status != 'PAID')
+
+    @if($invoice->status === 'PAID')
+
+        <div class="alert alert-success">
+
+            <div class="fw-bold mb-1">
+                Invoice sudah dibayar
+            </div>
+
+            Pembayaran invoice ini telah diterima pada
+
+            <strong>
+                {{
+                    $invoice->paid_at
+                        ?->format('d M Y H:i')
+                    ?? '-'
+                }}
+            </strong>.
+
+        </div>
+
+    @elseif(
+        in_array(
+            $invoice->status,
+            [
+                'CANCELLED',
+                'VOID',
+            ],
+            true
+        )
+    )
+
+        <div class="alert alert-secondary">
+            Invoice ini tidak dapat dibayar karena berstatus
+            <strong>{{ $invoice->status }}</strong>.
+        </div>
+
+    @else
+
         <div class="card payment-card">
 
             <div class="card-body p-4">
 
-                <h5 class="fw-bold mb-4">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
 
-                    Pilih Metode Pembayaran
+                    <div>
 
-                </h5>
+                        <h5 class="fw-bold mb-1">
+                            Pilih Metode Pembayaran
+                        </h5>
 
-                <div class="row g-3">
-
-                    <div class="col-md-4">
-
-                        <div class="method-card">
-
-                            <h5 class="fw-bold">
-
-                                QRIS
-
-                            </h5>
-
-                            <small class="text-muted">
-
-                                Semua E-Wallet
-
-                            </small>
-
+                        <div class="text-muted small">
+                            Pembayaran diproses melalui
+                            {{ $gateway?->name ?? 'payment gateway tenant' }}.
                         </div>
 
                     </div>
 
-                    <div class="col-md-4">
+                    @if($gateway)
 
-                        <div class="method-card">
+                        <span class="badge bg-info text-dark">
+                            {{ $gateway->environment }}
+                        </span>
 
-                            <h5 class="fw-bold">
-
-                                Virtual Account
-
-                            </h5>
-
-                            <small class="text-muted">
-
-                                BCA, BNI, BRI, Mandiri
-
-                            </small>
-
-                        </div>
-
-                    </div>
-
-                    <div class="col-md-4">
-
-                        <div class="method-card">
-
-                            <h5 class="fw-bold">
-
-                                E-Wallet
-
-                            </h5>
-
-                            <small class="text-muted">
-
-                                OVO, DANA, ShopeePay
-
-                            </small>
-
-                        </div>
-
-                    </div>
+                    @endif
 
                 </div>
 
-           <form
-                method="POST"
-                action="{{ route(
+                @if($gatewayError)
 
-                    'public.payment.process',
+                    <div class="alert alert-warning mb-0">
+                        {{ $gatewayError }}
+                    </div>
 
-                    $invoice->invoice_number
+                @elseif(empty($channels))
 
-                ) }}"
-            >
+                    <div class="alert alert-warning mb-0">
+                        Tidak ada metode pembayaran aktif yang tersedia.
+                    </div>
 
-                @csrf
+                @else
 
-                <button
-                    class="btn btn-primary w-100 mt-4 pay-btn"
-                >
+                    @php
+                        $activeTransaction =
+                            $invoice
+                                ->latestPaymentTransaction;
 
-                    LANJUTKAN PEMBAYARAN
+                        $canContinue =
+                            $activeTransaction
+                            &&
+                            $activeTransaction->status
+                                === 'PENDING'
+                            &&
+                            $activeTransaction->checkout_url
+                            &&
+                            (
+                                !$activeTransaction->expired_at
+                                ||
+                                $activeTransaction->expired_at
+                                    ->isFuture()
+                            );
+                    @endphp
 
-                </button>
+                    @if($canContinue)
 
-            </form>
+                        <div class="continue-card mb-4">
+
+                            <div class="fw-bold mb-1">
+                                Pembayaran sebelumnya masih aktif
+                            </div>
+
+                            <div class="small text-muted mb-3">
+
+                                {{
+                                    $activeTransaction
+                                        ->payment_method_name
+                                    ?? $activeTransaction
+                                        ->payment_method
+                                }}
+
+                                · berlaku sampai
+
+                                {{
+                                    $activeTransaction
+                                        ->expired_at
+                                        ?->format('d M Y H:i')
+                                    ?? '-'
+                                }}
+
+                            </div>
+
+                            <a
+                                href="{{ $activeTransaction->checkout_url }}"
+                                class="btn btn-outline-primary"
+                                rel="noopener noreferrer"
+                            >
+                                Lanjutkan Pembayaran
+                            </a>
+
+                        </div>
+
+                    @endif
+
+                    <form
+                        method="POST"
+                        action="{{
+                            route(
+                                'public.payment.process',
+                                $invoice->invoice_number
+                            )
+                        }}"
+                    >
+
+                        @csrf
+
+                        <div class="row g-3">
+
+                            @foreach($channels as $channel)
+
+                                @php
+                                    $channelCode =
+                                        $channel['code']
+                                        ?? '';
+
+                                    $channelName =
+                                        $channel['name']
+                                        ?? $channelCode;
+
+                                    $group =
+                                        $channel['group']
+                                        ?? 'Payment';
+
+                                    $feeFlat = (float) (
+                                        $channel['total_fee'][
+                                            'flat'
+                                        ]
+                                        ?? 0
+                                    );
+
+                                    $feePercent = (float) (
+                                        $channel['total_fee'][
+                                            'percent'
+                                        ]
+                                        ?? 0
+                                    );
+                                @endphp
+
+                                <div class="col-md-6 col-lg-4">
+
+                                    <div class="method-option">
+
+                                        <input
+                                            type="radio"
+                                            name="payment_method"
+                                            id="method-{{ $channelCode }}"
+                                            value="{{ $channelCode }}"
+                                            @checked(
+                                                old(
+                                                    'payment_method'
+                                                ) ===
+                                                $channelCode
+                                            )
+                                            required
+                                        >
+
+                                        <label
+                                            for="method-{{ $channelCode }}"
+                                            class="method-card"
+                                        >
+
+                                            <div class="d-flex justify-content-between gap-2">
+
+                                                <div>
+
+                                                    <div class="text-muted small mb-1">
+                                                        {{ $group }}
+                                                    </div>
+
+                                                    <h6 class="fw-bold mb-2">
+                                                        {{ $channelName }}
+                                                    </h6>
+
+                                                </div>
+
+                                                <i class="bi bi-check-circle-fill method-check"></i>
+
+                                            </div>
+
+                                            <div class="method-fee">
+
+                                                @if(
+                                                    $feeFlat > 0
+                                                    ||
+                                                    $feePercent > 0
+                                                )
+
+                                                    Biaya:
+
+                                                    @if($feeFlat > 0)
+                                                        Rp {{ number_format(
+                                                            $feeFlat,
+                                                            0,
+                                                            ',',
+                                                            '.'
+                                                        ) }}
+                                                    @endif
+
+                                                    @if(
+                                                        $feeFlat > 0
+                                                        &&
+                                                        $feePercent > 0
+                                                    )
+                                                        +
+                                                    @endif
+
+                                                    @if($feePercent > 0)
+                                                        {{ $feePercent }}%
+                                                    @endif
+
+                                                @else
+
+                                                    Biaya mengikuti provider
+
+                                                @endif
+
+                                            </div>
+
+                                        </label>
+
+                                    </div>
+
+                                </div>
+
+                            @endforeach
+
+                        </div>
+
+                        <button
+                            type="submit"
+                            class="btn btn-primary w-100 mt-4 pay-btn"
+                        >
+                            LANJUTKAN PEMBAYARAN
+                        </button>
+
+                    </form>
+
+                @endif
+
+            </div>
 
         </div>
-      @endif
-    </div>
+
+    @endif
 
 </div>
+
+<script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+></script>
 
 </body>
 </html>

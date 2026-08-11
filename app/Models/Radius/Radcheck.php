@@ -15,9 +15,16 @@ class Radcheck extends Model
     public $timestamps = false;
 
     protected $fillable = [
+        'account_id',
+        'nas_id',
         'username',
         'attribute',
         'op',
-        'value'
+        'value',
+    ];
+
+    protected $casts = [
+        'account_id' => 'integer',
+        'nas_id' => 'integer',
     ];
 }

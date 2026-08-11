@@ -5,12 +5,36 @@ namespace App\Http\Controllers;
 use App\Models\Nas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Throwable;
 
 class NasController extends Controller
 {
     public function index()
     {
-        $nas = Nas::latest()->get();
+        $user = auth()->user();
+
+        if (
+            $user->role !== 'SUPER_ADMIN'
+            && is_null($user->account_id)
+        ) {
+            abort(
+                403,
+                'User is not connected to an account'
+            );
+        }
+
+        $nasQuery = Nas::query()
+            ->latest();
+
+        if ($user->role !== 'SUPER_ADMIN') {
+            $nasQuery->where(
+                'account_id',
+                $user->account_id
+            );
+        }
+
+        $nas = $nasQuery->get();
 
         return view(
             'settings.nas.index',
@@ -20,123 +44,340 @@ class NasController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $loginUser = auth()->user();
 
-            'name' => 'required',
+        if (!$loginUser) {
+            abort(
+                401,
+                'Unauthenticated'
+            );
+        }
 
-            'short_name' => 'required',
+        if ($loginUser->role === 'SUPER_ADMIN') {
+            $accountId = $request->input(
+                'account_id'
+            );
 
-            'ip_address' => 'required',
+            if (!$accountId) {
+                return back()
+                    ->withInput()
+                    ->with(
+                        'error',
+                        'Pilih tenant untuk Router NAS.'
+                    );
+            }
+        } else {
+            if (is_null($loginUser->account_id)) {
+                abort(
+                    403,
+                    'User is not connected to an account'
+                );
+            }
 
-            'radius_secret' => 'required'
+            $accountId = $loginUser->account_id;
+        }
 
+        $validated = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:100',
+            ],
+
+            'short_name' => [
+                'required',
+                'string',
+                'max:50',
+
+                Rule::unique(
+                    'nas',
+                    'short_name'
+                )->where(
+                    function ($query) use (
+                        $accountId
+                    ) {
+                        return $query->where(
+                            'account_id',
+                            $accountId
+                        );
+                    }
+                ),
+            ],
+
+            'ip_address' => [
+                'required',
+                'ip',
+                'max:45',
+                'unique:nas,ip_address',
+            ],
+
+            'radius_secret' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
+            'description' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
         ]);
 
-        // save to publiknet db
-        $nas = Nas::create([
+        $applicationNas = null;
+        $radiusNasId = null;
 
-            'name' =>
-                $request->name,
+        try {
+            $existingRadiusNas = DB::connection('radius')
+                ->table('nas')
+                ->where(
+                    'nasname',
+                    $validated['ip_address']
+                )
+                ->first();
 
-            'short_name' =>
-                $request->short_name,
+            if ($existingRadiusNas) {
+                return back()
+                    ->withInput()
+                    ->with(
+                        'error',
+                        'IP NAS sudah terdaftar pada database Radius.'
+                    );
+            }
 
-            'location' =>
-                $request->location,
+            DB::beginTransaction();
 
-            'ip_address' =>
-                $request->ip_address,
-
-            'vpn_ip' =>
-                $request->vpn_ip,
-
-            'radius_secret' =>
-                $request->radius_secret,
-
-            'snmp_community' =>
-                $request->snmp_community,
-
-            'snmp_port' =>
-                $request->snmp_port ?? 161,
-
-            'router_model' =>
-                $request->router_model,
-
-            'router_os_version' =>
-                $request->router_os_version,
-
-            'status' =>
-                'OFFLINE'
-
-        ]);
-
-        // sync to radius db
-        DB::connection('radius')
-
-            ->table('nas')
-
-            ->insert([
-
-                'nasname' =>
-                    $request->ip_address,
-
-                'shortname' =>
-                    $request->short_name,
-
-                'type' =>
-                    'mikrotik',
-
-                'ports' =>
-                    0,
-
-                'secret' =>
-                    $request->radius_secret,
-
-                'server' =>
-                    '',
-
-                'community' =>
-                    '',
-
+            $applicationNas = Nas::create([
+                'account_id' => $accountId,
+                'name' => $validated['name'],
+                'short_name' => $validated['short_name'],
+                'ip_address' => $validated['ip_address'],
+                'radius_secret' => $validated['radius_secret'],
                 'description' =>
-                    $request->name
-
+                    $validated['description']
+                    ?? null,
+                'status' => 'OFFLINE',
             ]);
 
-        return back()->with(
+            $radiusNasId = DB::connection('radius')
+                ->table('nas')
+                ->insertGetId([
+                    'nasname' =>
+                        $validated['ip_address'],
 
-            'success',
+                    'shortname' =>
+                        $validated['short_name'],
 
-            'NAS created successfully'
+                    'type' => 'mikrotik',
 
-        );
+                    'ports' => null,
+
+                    'secret' =>
+                        $validated['radius_secret'],
+
+                    'server' => null,
+
+                    'community' => null,
+
+                    'description' =>
+                        $validated['description']
+                        ?? $validated['name'],
+
+                    'account_id' => $accountId,
+
+                    'vpn_connection_id' => null,
+                ]);
+
+            DB::commit();
+
+            return redirect()
+                ->route('settings.nas.index')
+                ->with(
+                    'success',
+                    'Router NAS berhasil disimpan.'
+                );
+        } catch (Throwable $exception) {
+            DB::rollBack();
+
+            if ($radiusNasId) {
+                DB::connection('radius')
+                    ->table('nas')
+                    ->where(
+                        'id',
+                        $radiusNasId
+                    )
+                    ->delete();
+            }
+
+            if (
+                $applicationNas
+                && $applicationNas->exists
+            ) {
+                $applicationNas->delete();
+            }
+
+            report($exception);
+
+            return back()
+                ->withInput()
+                ->with(
+                    'error',
+                    'Gagal menyimpan Router NAS: '
+                    . $exception->getMessage()
+                );
+        }
     }
 
     public function destroy($id)
-    {
-        $nas = Nas::findOrFail($id);
+{
+    $loginUser = auth()->user();
 
-        // delete from radius db
-        DB::connection('radius')
+    if (!$loginUser) {
+        abort(
+            401,
+            'Unauthenticated'
+        );
+    }
 
+    $nasQuery = Nas::query();
+
+    if ($loginUser->role !== 'SUPER_ADMIN') {
+        if (is_null($loginUser->account_id)) {
+            abort(
+                403,
+                'User is not connected to an account'
+            );
+        }
+
+        $nasQuery->where(
+            'account_id',
+            $loginUser->account_id
+        );
+    }
+
+    $applicationNas = $nasQuery->findOrFail($id);
+
+    try {
+        /*
+        |--------------------------------------------------------------------------
+        | CARI NAS PADA DATABASE RADIUS
+        |--------------------------------------------------------------------------
+        |
+        | Gunakan nasname/IP sebagai penghubung karena ID tabel nas pada
+        | database aplikasi berbeda dengan ID tabel nas database Radius.
+        |
+        | Jangan wajibkan account_id pada pencarian karena data NAS lama
+        | mungkin masih mempunyai account_id NULL.
+        */
+
+        $radiusNas = DB::connection('radius')
             ->table('nas')
-
             ->where(
                 'nasname',
-                $nas->ip_address
+                $applicationNas->ip_address
             )
+            ->first();
 
-            ->delete();
+        if ($radiusNas) {
+            /*
+            |--------------------------------------------------------------------------
+            | CEK APAKAH NAS MASIH DIGUNAKAN
+            |--------------------------------------------------------------------------
+            */
 
-        // delete from publiknet db
-        $nas->delete();
+            $radiusUserExists =
+                DB::connection('radius')
+                    ->table('radcheck')
+                    ->where(
+                        'nas_id',
+                        $radiusNas->id
+                    )
+                    ->exists()
+                ||
+                DB::connection('radius')
+                    ->table('radreply')
+                    ->where(
+                        'nas_id',
+                        $radiusNas->id
+                    )
+                    ->exists()
+                ||
+                DB::connection('radius')
+                    ->table('radusergroup')
+                    ->where(
+                        'nas_id',
+                        $radiusNas->id
+                    )
+                    ->exists();
+
+            if ($radiusUserExists) {
+                return back()->with(
+                    'error',
+                    'Router NAS tidak dapat dihapus karena masih digunakan oleh akun PPP.'
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | HAPUS NAS DATABASE RADIUS
+            |--------------------------------------------------------------------------
+            */
+
+            DB::connection('radius')
+                ->table('nas')
+                ->where(
+                    'id',
+                    $radiusNas->id
+                )
+                ->delete();
+
+            /*
+            |--------------------------------------------------------------------------
+            | VERIFIKASI PENGHAPUSAN RADIUS
+            |--------------------------------------------------------------------------
+            */
+
+            $radiusNasStillExists =
+                DB::connection('radius')
+                    ->table('nas')
+                    ->where(
+                        'id',
+                        $radiusNas->id
+                    )
+                    ->exists();
+
+            if ($radiusNasStillExists) {
+                throw new \RuntimeException(
+                    'NAS gagal dihapus dari database Radius.'
+                );
+            }
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | HAPUS NAS DATABASE APLIKASI
+        |--------------------------------------------------------------------------
+        |
+        | Dilakukan setelah penghapusan Radius berhasil agar tidak terjadi
+        | kondisi NAS aplikasi hilang tetapi NAS Radius masih tertinggal.
+        */
+
+        $applicationNas->delete();
+
+        return redirect()
+            ->route('settings.nas.index')
+            ->with(
+                'success',
+                'Router NAS berhasil dihapus dari aplikasi dan Radius.'
+            );
+    } catch (Throwable $exception) {
+        report($exception);
 
         return back()->with(
-
-            'success',
-
-            'NAS deleted successfully'
-
+            'error',
+            'Gagal menghapus Router NAS: '
+            . $exception->getMessage()
         );
+    }
     }
 }

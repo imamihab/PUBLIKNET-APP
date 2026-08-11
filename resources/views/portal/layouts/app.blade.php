@@ -11,7 +11,7 @@
     >
 
     <title>
-        PublikNet Customer Portal
+        @yield('title', 'PublikNet Customer Portal')
     </title>
 
     <link
@@ -25,677 +25,555 @@
     >
 
     <style>
+        :root {
+            --portal-primary: #2563eb;
+            --portal-primary-dark: #1d4ed8;
+            --portal-sidebar: #0f172a;
+            --portal-sidebar-soft: #172033;
+            --portal-background: #f4f7fb;
+            --portal-surface: #ffffff;
+            --portal-text: #0f172a;
+            --portal-muted: #64748b;
+            --portal-border: #e6ebf2;
+            --portal-shadow: 0 10px 30px rgba(15, 23, 42, .06);
+            --portal-sidebar-width: 250px;
+        }
 
         * {
-
-            margin: 0;
-
-            padding: 0;
-
             box-sizing: border-box;
+        }
 
+        html {
+            scroll-behavior: smooth;
         }
 
         body {
-
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+            background: var(--portal-background);
+            color: var(--portal-text);
             font-family:
                 Inter,
+                system-ui,
+                -apple-system,
+                BlinkMacSystemFont,
+                "Segoe UI",
                 sans-serif;
+        }
 
-            background:
-                linear-gradient(
-                    135deg,
-                    #0f172a,
-                    #111827,
-                    #1e293b
-                );
-
+        .portal-shell {
             min-height: 100vh;
-
-            overflow-x: hidden;
-
-            color: white;
-
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | BACKGROUND EFFECT
-        |--------------------------------------------------------------------------
-        */
-
-        .bg-orb {
-
-            position: fixed;
-
-            border-radius: 50%;
-
-            filter: blur(90px);
-
-            opacity: .18;
-
-            z-index: 0;
-
-        }
-
-        .orb-1 {
-
-            width: 420px;
-
-            height: 420px;
-
-            background: #2563eb;
-
-            top: -120px;
-
-            left: -120px;
-
-        }
-
-        .orb-2 {
-
-            width: 350px;
-
-            height: 350px;
-
-            background: #7c3aed;
-
-            bottom: -120px;
-
-            right: -120px;
-
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | WRAPPER
-        |--------------------------------------------------------------------------
-        */
-
-        .portal-wrapper {
-
-            position: relative;
-
-            display: flex;
-
-            z-index: 10;
-
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | SIDEBAR
-        |--------------------------------------------------------------------------
-        */
 
         .portal-sidebar {
-
-            width: 280px;
-
-            min-height: 100vh;
-
-            padding: 30px 22px;
-
-            background:
-                rgba(15,23,42,.75);
-
-            backdrop-filter:
-                blur(18px);
-
-            border-right:
-                1px solid rgba(255,255,255,.08);
-
             position: fixed;
-
             top: 0;
-
             left: 0;
-
+            z-index: 1040;
+            display: flex;
+            flex-direction: column;
+            width: var(--portal-sidebar-width);
+            height: 100vh;
+            padding: 22px 18px;
             overflow-y: auto;
+            background:
+                linear-gradient(
+                    180deg,
+                    var(--portal-sidebar),
+                    var(--portal-sidebar-soft)
+                );
+            border-right: 1px solid rgba(255, 255, 255, .06);
+            box-shadow: 12px 0 34px rgba(15, 23, 42, .08);
+            transition: transform .22s ease;
+        }
 
-            box-shadow:
-                0 0 40px rgba(0,0,0,.25);
-
+        .portal-brand {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 66px;
+            margin-bottom: 22px;
+            padding: 10px;
+            border: 1px solid rgba(255, 255, 255, .08);
+            border-radius: 16px;
+            background: rgba(255, 255, 255, .05);
         }
 
         .portal-logo {
-
-            width: 230px;
-
-            margin-bottom: 40px;
-
-            filter:
-                drop-shadow(
-                    0 10px 25px rgba(37,99,235,.4)
-                );
-
+            width: 180px;
+            max-width: 100%;
+            height: auto;
         }
 
-        .sidebar-title {
-
-            font-size: 12px;
-
-            letter-spacing: 1px;
-
+        .portal-menu-label {
+            margin: 0 10px 10px;
+            color: rgba(255, 255, 255, .38);
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .11em;
             text-transform: uppercase;
-
-            color:
-                rgba(255,255,255,.45);
-
-            margin-bottom: 15px;
-
-            margin-left: 12px;
-
         }
 
-        .sidebar-menu {
-
-            display: flex;
-
-            flex-direction: column;
-
-            gap: 10px;
-
+        .portal-menu {
+            display: grid;
+            gap: 7px;
         }
 
-        .sidebar-menu a {
-
+        .portal-menu-link,
+        .portal-logout {
             display: flex;
-
             align-items: center;
-
-            gap: 14px;
-
-            padding: 15px 18px;
-
-            border-radius: 18px;
-
-            color:
-                rgba(255,255,255,.7);
-
-            text-decoration: none;
-
-            font-weight: 500;
-
-            transition: .3s;
-
-        }
-
-        .sidebar-menu a:hover {
-
-            transform:
-                translateX(4px);
-
-            background:
-                rgba(255,255,255,.08);
-
-            color: white;
-
-        }
-
-        .sidebar-menu a.active {
-
-            background:
-                linear-gradient(
-                    135deg,
-                    #2563eb,
-                    #3b82f6
-                );
-
-            color: white;
-
-            box-shadow:
-                0 10px 30px rgba(37,99,235,.35);
-
-        }
-
-        .sidebar-menu i {
-
-            font-size: 18px;
-
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | CONTENT
-        |--------------------------------------------------------------------------
-        */
-
-        .portal-content {
-
-            flex: 1;
-
-            margin-left: 280px;
-
-            padding: 30px;
-
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | TOPBAR
-        |--------------------------------------------------------------------------
-        */
-
-        .topbar {
-
-            background:
-                rgba(255,255,255,.06);
-
-            backdrop-filter:
-                blur(18px);
-
-            border:
-                1px solid rgba(255,255,255,.08);
-
-            border-radius: 28px;
-
-            padding: 22px 28px;
-
-            display: flex;
-
-            justify-content: space-between;
-
-            align-items: center;
-
-            margin-bottom: 30px;
-
-            box-shadow:
-                0 15px 35px rgba(0,0,0,.15);
-
-        }
-
-        .welcome-title {
-
-            font-size: 28px;
-
-            font-weight: 700;
-
-            margin-bottom: 6px;
-
-        }
-
-        .welcome-subtitle {
-
-            color:
-                rgba(255,255,255,.6);
-
-        }
-
-        .customer-chip {
-
-            display: flex;
-
-            align-items: center;
-
             gap: 12px;
-
-            background:
-                rgba(255,255,255,.08);
-
-            padding: 12px 18px;
-
-            border-radius: 18px;
-
+            width: 100%;
+            min-height: 44px;
+            padding: 0 13px;
+            border: 0;
+            border-radius: 12px;
+            background: transparent;
+            color: rgba(255, 255, 255, .68);
+            font-size: 13px;
+            font-weight: 700;
+            text-align: left;
+            text-decoration: none;
+            transition:
+                background-color .18s ease,
+                color .18s ease,
+                transform .18s ease;
         }
 
-        .customer-avatar {
+        .portal-menu-link i,
+        .portal-logout i {
+            width: 20px;
+            font-size: 16px;
+            text-align: center;
+        }
 
-            width: 42px;
+        .portal-menu-link:hover,
+        .portal-logout:hover {
+            background: rgba(255, 255, 255, .07);
+            color: #ffffff;
+            transform: translateX(2px);
+        }
 
-            height: 42px;
-
-            border-radius: 50%;
-
+        .portal-menu-link.active {
             background:
                 linear-gradient(
                     135deg,
-                    #2563eb,
+                    var(--portal-primary),
+                    var(--portal-primary-dark)
+                );
+            color: #ffffff;
+            box-shadow: 0 10px 22px rgba(37, 99, 235, .26);
+        }
+
+        .portal-sidebar-footer {
+            margin-top: auto;
+            padding-top: 20px;
+        }
+
+        .portal-logout-form {
+            margin: 0;
+        }
+
+        .portal-main {
+            min-height: 100vh;
+            margin-left: var(--portal-sidebar-width);
+        }
+
+        .portal-topbar {
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            min-height: 76px;
+            padding: 14px 26px;
+            border-bottom: 1px solid rgba(230, 235, 242, .92);
+            background: rgba(255, 255, 255, .88);
+            backdrop-filter: blur(14px);
+        }
+
+        .portal-topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            min-width: 0;
+        }
+
+        .portal-mobile-toggle {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            min-width: 40px;
+            height: 40px;
+            padding: 0;
+            border: 1px solid var(--portal-border);
+            border-radius: 11px;
+            background: #ffffff;
+            color: #334155;
+        }
+
+        .portal-topbar-title {
+            margin: 0 0 3px;
+            color: var(--portal-text);
+            font-size: 19px;
+            font-weight: 800;
+            letter-spacing: -.02em;
+        }
+
+        .portal-topbar-subtitle {
+            margin: 0;
+            color: var(--portal-muted);
+            font-size: 11px;
+        }
+
+        .portal-customer-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            padding: 7px 10px 7px 8px;
+            border: 1px solid var(--portal-border);
+            border-radius: 13px;
+            background: #ffffff;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, .04);
+        }
+
+        .portal-customer-avatar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            min-width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            background:
+                linear-gradient(
+                    135deg,
+                    var(--portal-primary),
                     #7c3aed
                 );
-
-            display: flex;
-
-            align-items: center;
-
-            justify-content: center;
-
-            font-weight: 700;
-
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | CARD
-        |--------------------------------------------------------------------------
-        */
-
-        .dashboard-card {
-
-            background:
-                rgba(255,255,255,.06);
-
-            border:
-                1px solid rgba(255,255,255,.08);
-
-            backdrop-filter:
-                blur(18px);
-
-            border-radius: 28px;
-
-            padding: 28px;
-
-            box-shadow:
-                0 15px 35px rgba(0,0,0,.15);
-
-            transition: .3s;
-
-            height: 100%;
-
-        }
-
-        .dashboard-card:hover {
-
-            transform:
-                translateY(-4px);
-
-            box-shadow:
-                0 20px 40px rgba(0,0,0,.2);
-
-        }
-
-        .card-label {
-
-            color:
-                rgba(255,255,255,.6);
-
-            margin-bottom: 15px;
-
+            color: #ffffff;
             font-size: 14px;
-
+            font-weight: 800;
         }
 
-        .card-value {
-
-            font-size: 34px;
-
-            font-weight: 700;
-
+        .portal-customer-meta {
+            min-width: 0;
         }
 
-        .status-online {
-
-            color: #22c55e;
-
+        .portal-customer-name {
+            overflow: hidden;
+            max-width: 180px;
+            color: var(--portal-text);
+            font-size: 12px;
+            font-weight: 800;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | BUTTON
-        |--------------------------------------------------------------------------
-        */
-
-        .quick-btn {
-
-            display: inline-flex;
-
-            align-items: center;
-
-            gap: 10px;
-
-            padding: 14px 22px;
-
-            border-radius: 18px;
-
-            border: none;
-
-            background:
-                linear-gradient(
-                    135deg,
-                    #2563eb,
-                    #3b82f6
-                );
-
-            color: white;
-
-            text-decoration: none;
-
+        .portal-customer-role {
+            color: #94a3b8;
+            font-size: 10px;
             font-weight: 600;
-
-            transition: .3s;
-
-            box-shadow:
-                0 10px 25px rgba(37,99,235,.25);
-
         }
 
-        .quick-btn:hover {
-
-            transform:
-                translateY(-3px);
-
-            box-shadow:
-                0 15px 30px rgba(37,99,235,.4);
-
+        .portal-content {
+            width: 100%;
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 24px 26px 34px;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | MOBILE
-        |--------------------------------------------------------------------------
-        */
+        .portal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1035;
+            display: none;
+            background: rgba(15, 23, 42, .48);
+            backdrop-filter: blur(2px);
+        }
 
-        @media(max-width:768px)
-        {
+        .portal-overlay.show {
+            display: block;
+        }
 
+        @media (max-width: 991.98px) {
             .portal-sidebar {
+                transform: translateX(-100%);
+            }
 
-                width: 100%;
+            .portal-sidebar.show {
+                transform: translateX(0);
+            }
 
-                min-height: auto;
+            .portal-main {
+                margin-left: 0;
+            }
 
-                position: relative;
+            .portal-mobile-toggle {
+                display: inline-flex;
+            }
 
+            .portal-topbar {
+                padding: 12px 18px;
             }
 
             .portal-content {
-
-                margin-left: 0;
-
-                padding: 20px;
-
+                padding: 20px 18px 28px;
             }
-
-            .portal-wrapper {
-
-                flex-direction: column;
-
-            }
-
-            .topbar {
-
-                flex-direction: column;
-
-                gap: 20px;
-
-                align-items: flex-start;
-
-            }
-
         }
 
+        @media (max-width: 575.98px) {
+            .portal-topbar {
+                min-height: 68px;
+            }
+
+            .portal-topbar-title {
+                font-size: 16px;
+            }
+
+            .portal-topbar-subtitle,
+            .portal-customer-role {
+                display: none;
+            }
+
+            .portal-customer-name {
+                max-width: 110px;
+            }
+
+            .portal-content {
+                padding: 16px 14px 24px;
+            }
+        }
     </style>
+
+    @stack('styles')
 
 </head>
 
 <body>
 
-    <!-- BACKGROUND -->
+    @php
+        $portalCustomer = auth('customer')->user();
 
-    <div class="bg-orb orb-1"></div>
+        $portalInitial = $portalCustomer
+            ? strtoupper(
+                mb_substr(
+                    trim($portalCustomer->full_name),
+                    0,
+                    1
+                )
+            )
+            : 'C';
+    @endphp
 
-    <div class="bg-orb orb-2"></div>
+    <div class="portal-shell">
 
-    <div class="portal-wrapper">
+        <aside
+            class="portal-sidebar"
+            id="portalSidebar"
+        >
 
-        <!-- SIDEBAR -->
-
-        <div class="portal-sidebar">
-
-            <img
-                src="/logo-2.png"
-                class="portal-logo"
+            <a
+                href="/portal/dashboard"
+                class="portal-brand"
             >
+                <img
+                    src="/logo-2.png"
+                    class="portal-logo"
+                    alt="PublikNet"
+                >
+            </a>
 
-            <div class="sidebar-title">
-
+            <div class="portal-menu-label">
                 Customer Portal
-
             </div>
 
-            <div class="sidebar-menu">
+            <nav class="portal-menu">
 
                 <a
                     href="/portal/dashboard"
-                    class="active"
+                    class="portal-menu-link {{
+                        request()->is('portal/dashboard')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
-
                     <i class="bi bi-grid-fill"></i>
-
                     Dashboard
-
                 </a>
 
-                <a href="#">
-
+                <a
+                    href="{{ route('portal.invoices.index') }}"
+                    class="portal-menu-link {{
+                        request()->is('portal/invoices*')
+                            ? 'active'
+                            : ''
+                    }}"
+                >
                     <i class="bi bi-receipt"></i>
-
                     Invoice
-
                 </a>
 
-                <a href="#">
-
+                <a
+                    href="{{ route('tickets.index') }}"
+                    class="portal-menu-link {{
+                        request()->is('portal/tickets*')
+                            ? 'active'
+                            : ''
+                    }}"
+                >
                     <i class="bi bi-headset"></i>
-
                     Ticketing
-
                 </a>
 
-                <a href="#">
-
+                <a
+                    href="#"
+                    class="portal-menu-link"
+                >
                     <i class="bi bi-person-circle"></i>
-
                     Profile
-
                 </a>
+
+            </nav>
+
+            <div class="portal-sidebar-footer">
 
                 <form
                     method="POST"
                     action="{{ route('portal.logout') }}"
+                    class="portal-logout-form"
                 >
-
                     @csrf
 
                     <button
                         type="submit"
-                        style="
-                            width:100%;
-                            border:none;
-                            background:none;
-                        "
+                        class="portal-logout"
                     >
-
-                        <a href="#">
-
-                            <i class="bi bi-box-arrow-right"></i>
-
-                            Logout
-
-                        </a>
-
+                        <i class="bi bi-box-arrow-right"></i>
+                        Logout
                     </button>
-
                 </form>
 
             </div>
 
-        </div>
+        </aside>
 
-        <!-- CONTENT -->
+        <div
+            class="portal-overlay"
+            id="portalOverlay"
+        ></div>
 
-        <div class="portal-content">
+        <main class="portal-main">
 
-            <!-- TOPBAR -->
+            <header class="portal-topbar">
 
-            <div class="topbar">
+                <div class="portal-topbar-left">
 
-                <div>
-
-                    <div class="welcome-title">
-
-                        Welcome Back 
-
-                    </div>
-
-                    <div class="welcome-subtitle">
-
-                        Manage your internet service easily
-
-                    </div>
-
-                </div>
-
-                <div class="customer-chip">
-
-                    <div class="customer-avatar">
-
-                        {{
-                            strtoupper(
-                                substr(
-                                    auth('customer')->user()->full_name,
-                                    0,
-                                    1
-                                )
-                            )
-                        }}
-
-                    </div>
+                    <button
+                        type="button"
+                        class="portal-mobile-toggle"
+                        id="portalSidebarToggle"
+                        aria-label="Open sidebar"
+                    >
+                        <i class="bi bi-list"></i>
+                    </button>
 
                     <div>
 
-                        <div class="fw-bold">
+                        <h1 class="portal-topbar-title">
+                            Customer Portal
+                        </h1>
 
-                            {{
-                                auth('customer')
-                                    ->user()
-                                    ->full_name
-                            }}
+                        <p class="portal-topbar-subtitle">
+                            Manage your internet service easily
+                        </p>
 
+                    </div>
+
+                </div>
+
+                <div class="portal-customer-chip">
+
+                    <div class="portal-customer-avatar">
+                        {{ $portalInitial }}
+                    </div>
+
+                    <div class="portal-customer-meta">
+
+                        <div class="portal-customer-name">
+                            {{ $portalCustomer?->full_name ?? 'Customer' }}
                         </div>
 
-                        <div
-                            style="
-                                color:rgba(255,255,255,.55);
-                                font-size:13px;
-                            "
-                        >
-
-                            Customer Portal
-
+                        <div class="portal-customer-role">
+                            CUST-{{
+                                str_pad(
+                                    $portalCustomer?->id ?? 0,
+                                    4,
+                                    '0',
+                                    STR_PAD_LEFT
+                                )
+                            }}
                         </div>
 
                     </div>
 
                 </div>
 
-            </div>
+            </header>
 
-            @yield('content')
+            <section class="portal-content">
+                @yield('content')
+            </section>
 
-        </div>
+        </main>
 
     </div>
+
+    <script>
+        const portalSidebar =
+            document.getElementById('portalSidebar');
+
+        const portalOverlay =
+            document.getElementById('portalOverlay');
+
+        const portalSidebarToggle =
+            document.getElementById('portalSidebarToggle');
+
+        function closePortalSidebar() {
+            portalSidebar?.classList.remove('show');
+            portalOverlay?.classList.remove('show');
+        }
+
+        portalSidebarToggle?.addEventListener(
+            'click',
+            function () {
+                portalSidebar?.classList.toggle('show');
+                portalOverlay?.classList.toggle('show');
+            }
+        );
+
+        portalOverlay?.addEventListener(
+            'click',
+            closePortalSidebar
+        );
+
+        window.addEventListener(
+            'resize',
+            function () {
+                if (window.innerWidth >= 992) {
+                    closePortalSidebar();
+                }
+            }
+        );
+    </script>
+
+    @stack('scripts')
 
 </body>
 
